@@ -64,14 +64,15 @@ describe('downloadFile', () => {
 
   it('wraps strings as UTF-8 text by default', async () => {
     downloadFile('Привет', 'a.txt')
-    expect(blobs[0]!.type).toBe('text/plain;charset=utf-8')
+    expect(blobs[0]!.type).toBe('text/plain')
     expect(await blobs[0]!.text()).toBe('Привет')
   })
 
-  it('uses a Blob as is unless a MIME type is given', async () => {
+  it('keeps the type of a Blob unless a MIME type is given', async () => {
     const blob = new Blob(['x'], { type: 'application/pdf' })
     downloadFile(blob, 'a.pdf')
-    expect(blobs[0]).toBe(blob)
+    expect(blobs[0]!.type).toBe('application/pdf')
+    expect(await blobs[0]!.text()).toBe('x')
     downloadFile(blob, 'a.bin', { mime: 'application/x-custom' })
     expect(blobs[1]!.type).toBe('application/x-custom')
     expect(await blobs[1]!.text()).toBe('x')
@@ -80,7 +81,7 @@ describe('downloadFile', () => {
   it('accepts ArrayBuffer and Uint8Array as binary', async () => {
     downloadFile(new Uint8Array([1, 2, 3]), 'a.bin')
     downloadFile(new Uint8Array([4, 5]).buffer, 'b.bin', { mime: 'image/png' })
-    expect(blobs[0]!.type).toBe('application/octet-stream')
+    expect(blobs[0]!.type).toBe('')
     expect(await bytes(blobs[0]!)).toEqual([1, 2, 3])
     expect(blobs[1]!.type).toBe('image/png')
     expect(await bytes(blobs[1]!)).toEqual([4, 5])

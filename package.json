@@ -110,23 +110,27 @@
     {
       "name": "frontstash/csv",
       "path": "dist/csv.js",
-      "limit": "1.2 kB"
+      "limit": "1.2 kB",
+      "gzip": true
     },
     {
       "name": "frontstash/download (without downloadCSV)",
       "path": "dist/download.js",
       "import": "{ downloadFile, downloadJSON, downloadURL, sanitizeFilename }",
-      "limit": "0.6 kB"
+      "limit": "0.6 kB",
+      "gzip": true
     },
     {
       "name": "frontstash/download",
       "path": "dist/download.js",
-      "limit": "1.8 kB"
+      "limit": "1.4 kB",
+      "gzip": true
     },
     {
       "name": "frontstash",
       "path": "dist/index.js",
-      "limit": "1.8 kB"
+      "limit": "1.7 kB",
+      "gzip": true
     }
   ],
   "engines": {

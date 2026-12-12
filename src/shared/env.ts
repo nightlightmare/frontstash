@@ -13,7 +13,7 @@ export function getWindow(): Window | undefined {
 
 /** The global `document`, or `undefined` outside a browser. */
 export function getDocument(): Document | undefined {
-  return isBrowser() ? document : undefined
+  return typeof document !== 'undefined' ? document : undefined
 }
 
 // Declared locally so `src` does not depend on Node types; bundlers replace `process.env.NODE_ENV`.
