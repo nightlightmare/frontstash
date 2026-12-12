@@ -1,1 +1,1 @@
-export { clamp } from './example/index'
+export { StashError, type StashErrorCode } from './shared/errors'
