@@ -16,6 +16,9 @@ export function getDocument(): Document | undefined {
   return isBrowser() ? document : undefined
 }
 
+// Declared locally so `src` does not depend on Node types; bundlers replace `process.env.NODE_ENV`.
+declare const process: { env: Record<string, string | undefined> } | undefined
+
 /** `console.warn` with a `[frontstash]` prefix, silenced when `NODE_ENV` is `production`. */
 export function devWarn(message: string): void {
   if (typeof process === 'undefined' || process.env.NODE_ENV !== 'production') {

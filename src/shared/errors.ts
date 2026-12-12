@@ -3,7 +3,7 @@ export type StashErrorCode = 'unavailable' | 'quota' | 'corrupt' | 'migration_fa
 
 /** The single error type frontstash reports. Branch on `code`, not on `message`. */
 export class StashError extends Error {
-  override readonly name: 'StashError' = 'StashError'
+  override readonly name = 'StashError' as const
   readonly code: StashErrorCode
 
   constructor(code: StashErrorCode, message: string, options?: { cause?: unknown }) {

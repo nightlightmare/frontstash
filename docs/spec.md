@@ -6,7 +6,7 @@
 
 - **npm:** `frontstash` свободно (проверено 23.10.2026), `front-stash` тоже свободно.
 - **PyPI:** не требуется, пакет только для браузера.
-- Смысл названия: _stash_ значит «припрятать». Пакет хранит данные на фронтенде и выгружает их пользователю в файл.
+- Смысл названия: *stash* значит «припрятать». Пакет хранит данные на фронтенде и выгружает их пользователю в файл.
 
 ### Почему объединены хранилище, CSV и скачивание
 
@@ -43,54 +43,37 @@
 ### 4.1 `frontstash/storage`
 
 ```ts
-type Backend = 'local' | 'session' | 'memory' | StorageLike
-interface StorageLike {
-  getItem(k: string): string | null
-  setItem(k: string, v: string): void
-  removeItem(k: string): void
-  key(i: number): string | null
-  readonly length: number
-}
+type Backend = 'local' | 'session' | 'memory' | StorageLike;
+interface StorageLike { getItem(k: string): string | null; setItem(k: string, v: string): void; removeItem(k: string): void; key(i: number): string | null; readonly length: number }
 
 interface StoreOptions<S extends Record<string, unknown>> {
-  namespace: string // префикс ключей: "ns:key"
-  backend?: Backend // по умолчанию 'local'
-  fallback?: 'memory' | 'none' // если backend недоступен; по умолчанию 'memory'
-  version?: number // текущая версия формата данных
-  migrate?: (old: unknown, fromVersion: number) => Partial<S> | undefined
-  serialize?: (v: unknown) => string // по умолчанию JSON с поддержкой Date, Map, Set, BigInt
-  deserialize?: (s: string) => unknown
-  onQuotaExceeded?: 'evict-expired' | 'evict-lru' | 'throw' // по умолчанию 'evict-expired', затем throw
-  onError?: (err: StashError) => void // испорченные данные, квота, недоступность
+  namespace: string;                       // префикс ключей: "ns:key"
+  backend?: Backend;                       // по умолчанию 'local'
+  fallback?: 'memory' | 'none';            // если backend недоступен; по умолчанию 'memory'
+  version?: number;                        // текущая версия формата данных
+  migrate?: (old: unknown, fromVersion: number) => Partial<S> | undefined;
+  serialize?: (v: unknown) => string;      // по умолчанию JSON с поддержкой Date, Map, Set, BigInt
+  deserialize?: (s: string) => unknown;
+  onQuotaExceeded?: 'evict-expired' | 'evict-lru' | 'throw'; // по умолчанию 'evict-expired', затем throw
+  onError?: (err: StashError) => void;     // испорченные данные, квота, недоступность
 }
 
 interface Store<S extends Record<string, unknown>> {
-  get<K extends keyof S>(key: K): S[K] | undefined
-  get<K extends keyof S>(key: K, fallback: S[K]): S[K]
-  set<K extends keyof S>(
-    key: K,
-    value: S[K],
-    opts?: { ttl?: number | `${number}${'s' | 'm' | 'h' | 'd'}` },
-  ): boolean
-  update<K extends keyof S>(
-    key: K,
-    fn: (prev: S[K] | undefined) => S[K],
-    opts?: { ttl?: number },
-  ): boolean
-  remove(key: keyof S): void
-  has(key: keyof S): boolean
-  keys(): (keyof S)[]
-  clear(): void // удаляет только ключи этого namespace
-  purgeExpired(): number
-  subscribe<K extends keyof S>(
-    key: K,
-    cb: (value: S[K] | undefined, source: 'local' | 'other-tab') => void,
-  ): () => void
-  readonly backend: 'local' | 'session' | 'memory' | 'custom' // фактически используемый
+  get<K extends keyof S>(key: K): S[K] | undefined;
+  get<K extends keyof S>(key: K, fallback: S[K]): S[K];
+  set<K extends keyof S>(key: K, value: S[K], opts?: { ttl?: number | `${number}${'s' | 'm' | 'h' | 'd'}` }): boolean;
+  update<K extends keyof S>(key: K, fn: (prev: S[K] | undefined) => S[K], opts?: { ttl?: number }): boolean;
+  remove(key: keyof S): void;
+  has(key: keyof S): boolean;
+  keys(): (keyof S)[];
+  clear(): void;                           // удаляет только ключи этого namespace
+  purgeExpired(): number;
+  subscribe<K extends keyof S>(key: K, cb: (value: S[K] | undefined, source: 'local' | 'other-tab') => void): () => void;
+  readonly backend: 'local' | 'session' | 'memory' | 'custom'; // фактически используемый
 }
 
-function createStore<S extends Record<string, unknown>>(opts: StoreOptions<S>): Store<S>
-function isStorageAvailable(kind: 'local' | 'session'): boolean
+function createStore<S extends Record<string, unknown>>(opts: StoreOptions<S>): Store<S>;
+function isStorageAvailable(kind: 'local' | 'session'): boolean;
 ```
 
 Формат записи: `{"v":1,"e":1735689600000,"d":<value>}`, где `v` хранит версию, `e` время истечения (опционально), `d` данные. Компактно и расширяемо.
@@ -99,51 +82,37 @@ function isStorageAvailable(kind: 'local' | 'session'): boolean
 
 ```ts
 interface Column<R> {
-  key?: keyof R
-  header: string
-  value?: (row: R) => unknown // вычисляемое значение
-  format?: (v: unknown) => string // например, форматирование дат и чисел
+  key?: keyof R;
+  header: string;
+  value?: (row: R) => unknown;             // вычисляемое значение
+  format?: (v: unknown) => string;         // например, форматирование дат и чисел
 }
 
 interface CsvOptions<R> {
-  columns?: Column<R>[] // по умолчанию ключи первой строки
-  delimiter?: ',' | ';' | '\t' | 'auto' // 'auto': ';' для локалей с десятичной запятой (ru, de, fr…), иначе ','
-  eol?: '\r\n' | '\n' // по умолчанию '\r\n' (RFC 4180)
-  bom?: boolean // по умолчанию true (нужно Excel для UTF-8)
-  header?: boolean // по умолчанию true
-  quote?: 'auto' | 'all' // по умолчанию 'auto'
-  injectionGuard?: boolean // по умолчанию true: префикс ' для =,+,-,@,\t,\r
-  locale?: string // для 'auto' и форматирования чисел; по умолчанию navigator.language или 'en'
-  decimalSeparator?: 'auto' | '.' | ',' // для чисел; 'auto' по локали
+  columns?: Column<R>[];                   // по умолчанию ключи первой строки
+  delimiter?: ',' | ';' | '\t' | 'auto';   // 'auto': ';' для локалей с десятичной запятой (ru, de, fr…), иначе ','
+  eol?: '\r\n' | '\n';                     // по умолчанию '\r\n' (RFC 4180)
+  bom?: boolean;                           // по умолчанию true (нужно Excel для UTF-8)
+  header?: boolean;                        // по умолчанию true
+  quote?: 'auto' | 'all';                  // по умолчанию 'auto'
+  injectionGuard?: boolean;                // по умолчанию true: префикс ' для =,+,-,@,\t,\r
+  locale?: string;                         // для 'auto' и форматирования чисел; по умолчанию navigator.language или 'en'
+  decimalSeparator?: 'auto' | '.' | ',';   // для чисел; 'auto' по локали
 }
 
-function toCSV<R extends object>(rows: Iterable<R>, opts?: CsvOptions<R>): string
-function toCSVStream<R extends object>(
-  rows: Iterable<R> | AsyncIterable<R>,
-  opts?: CsvOptions<R>,
-): ReadableStream<string>
-function escapeCsvCell(
-  value: unknown,
-  opts?: Pick<CsvOptions<unknown>, 'delimiter' | 'injectionGuard' | 'quote'>,
-): string
+function toCSV<R extends object>(rows: Iterable<R>, opts?: CsvOptions<R>): string;
+function toCSVStream<R extends object>(rows: Iterable<R> | AsyncIterable<R>, opts?: CsvOptions<R>): ReadableStream<string>;
+function escapeCsvCell(value: unknown, opts?: Pick<CsvOptions<unknown>, 'delimiter' | 'injectionGuard' | 'quote'>): string;
 ```
 
 ### 4.3 `frontstash/download`
 
 ```ts
-function downloadFile(
-  data: string | Blob | ArrayBuffer | Uint8Array,
-  filename: string,
-  opts?: { mime?: string },
-): void
-function downloadJSON(value: unknown, filename: string, opts?: { space?: number }): void
-function downloadCSV<R extends object>(
-  rows: Iterable<R>,
-  filename: string,
-  opts?: CsvOptions<R>,
-): void
-function downloadURL(url: string, filename?: string): void // для same-origin и data:/blob: URL
-function sanitizeFilename(name: string, opts?: { replacement?: string; maxLength?: number }): string
+function downloadFile(data: string | Blob | ArrayBuffer | Uint8Array, filename: string, opts?: { mime?: string }): void;
+function downloadJSON(value: unknown, filename: string, opts?: { space?: number }): void;
+function downloadCSV<R extends object>(rows: Iterable<R>, filename: string, opts?: CsvOptions<R>): void;
+function downloadURL(url: string, filename?: string): void;  // для same-origin и data:/blob: URL
+function sanitizeFilename(name: string, opts?: { replacement?: string; maxLength?: number }): string;
 ```
 
 ## 5. Архитектура
@@ -246,23 +215,21 @@ npm i frontstash
 ## Typed storage with TTL and migrations
 
 ```ts
-import { createStore } from 'frontstash/storage'
+import { createStore } from 'frontstash/storage';
 
 type Schema = {
-  theme: 'light' | 'dark'
-  draft: { title: string; body: string }
-  recent: string[]
-}
+  theme: 'light' | 'dark';
+  draft: { title: string; body: string };
+  recent: string[];
+};
 
-const store = createStore<Schema>({
-  namespace: 'myapp',
-  version: 2,
-  migrate: (old, from) => (from === 1 ? { recent: (old as any).history ?? [] } : undefined),
-})
+const store = createStore<Schema>({ namespace: 'myapp', version: 2,
+  migrate: (old, from) => from === 1 ? { recent: (old as any).history ?? [] } : undefined,
+});
 
-store.set('draft', { title: 'Hi', body: '…' }, { ttl: '7d' })
-store.get('theme', 'light') // typed: 'light' | 'dark'
-store.subscribe('theme', (t) => applyTheme(t)) // fires for this tab and other tabs
+store.set('draft', { title: 'Hi', body: '…' }, { ttl: '7d' });
+store.get('theme', 'light');                  // typed: 'light' | 'dark'
+store.subscribe('theme', (t) => applyTheme(t)); // fires for this tab and other tabs
 ```
 
 - Never throws: private mode, full quota, sandboxed iframes and corrupted data fall back gracefully
@@ -272,7 +239,7 @@ store.subscribe('theme', (t) => applyTheme(t)) // fires for this tab and other t
 ## CSV that Excel actually understands
 
 ```ts
-import { downloadCSV } from 'frontstash'
+import { downloadCSV } from 'frontstash';
 
 downloadCSV(orders, 'orders.csv', {
   columns: [
@@ -280,7 +247,7 @@ downloadCSV(orders, 'orders.csv', {
     { key: 'customer', header: 'Customer' },
     { header: 'Total', value: (o) => o.total },
   ],
-})
+});
 ```
 
 - UTF-8 BOM so non-Latin text isn't garbled
@@ -292,20 +259,20 @@ downloadCSV(orders, 'orders.csv', {
 ## Downloads in one line
 
 ```ts
-import { downloadFile, downloadJSON } from 'frontstash/download'
+import { downloadFile, downloadJSON } from 'frontstash/download';
 
-downloadJSON(state, 'backup.json')
-downloadFile(blob, 'report.pdf')
+downloadJSON(state, 'backup.json');
+downloadFile(blob, 'report.pdf');
 ```
 
 Object URLs are revoked at the right moment, filenames are sanitized.
 
 ## API
 
-| Import                | Functions                                                                        |
-| --------------------- | -------------------------------------------------------------------------------- |
-| `frontstash/storage`  | `createStore`, `isStorageAvailable`                                              |
-| `frontstash/csv`      | `toCSV`, `toCSVStream`, `escapeCsvCell`                                          |
+| Import | Functions |
+|---|---|
+| `frontstash/storage` | `createStore`, `isStorageAvailable` |
+| `frontstash/csv` | `toCSV`, `toCSVStream`, `escapeCsvCell` |
 | `frontstash/download` | `downloadFile`, `downloadJSON`, `downloadCSV`, `downloadURL`, `sanitizeFilename` |
 
 ## License
@@ -319,38 +286,14 @@ MIT © Your Name
 {
   "name": "frontstash",
   "description": "Typed localStorage with TTL, migrations & safe fallbacks + Excel-friendly CSV export + file downloads. Zero deps, SSR-safe.",
-  "keywords": [
-    "localstorage",
-    "sessionstorage",
-    "storage",
-    "ttl",
-    "typed",
-    "csv",
-    "excel",
-    "export",
-    "download",
-    "csv-injection",
-    "ssr"
-  ],
+  "keywords": ["localstorage", "sessionstorage", "storage", "ttl", "typed", "csv", "excel", "export", "download", "csv-injection", "ssr"],
   "sideEffects": false,
   "browser": true,
   "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js",
-      "require": "./dist/index.cjs"
-    },
-    "./storage": {
-      "types": "./dist/storage.d.ts",
-      "import": "./dist/storage.js",
-      "require": "./dist/storage.cjs"
-    },
-    "./csv": { "types": "./dist/csv.d.ts", "import": "./dist/csv.js", "require": "./dist/csv.cjs" },
-    "./download": {
-      "types": "./dist/download.d.ts",
-      "import": "./dist/download.js",
-      "require": "./dist/download.cjs"
-    }
+    ".":           { "types": "./dist/index.d.ts",    "import": "./dist/index.js",    "require": "./dist/index.cjs" },
+    "./storage":   { "types": "./dist/storage.d.ts",  "import": "./dist/storage.js",  "require": "./dist/storage.cjs" },
+    "./csv":       { "types": "./dist/csv.d.ts",      "import": "./dist/csv.js",      "require": "./dist/csv.cjs" },
+    "./download":  { "types": "./dist/download.d.ts", "import": "./dist/download.js", "require": "./dist/download.cjs" }
   }
 }
 ```
