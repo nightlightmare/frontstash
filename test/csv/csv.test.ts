@@ -6,7 +6,7 @@ const BOM = '﻿'
 const en = { locale: 'en-US' } as const
 const plain = { ...en, bom: false } as const
 
-function* rows() {
+function* generated() {
   yield { a: 'x' }
   yield { a: 'y' }
 }
@@ -38,7 +38,7 @@ describe('toCSV', () => {
   })
 
   it('accepts any iterable, including generators', () => {
-    expect(toCSV(rows(), plain)).toBe('a\r\nx\r\ny')
+    expect(toCSV(generated(), plain)).toBe('a\r\nx\r\ny')
   })
 
   it('returns only the BOM for no rows and no columns', () => {

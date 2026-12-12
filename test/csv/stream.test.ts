@@ -9,6 +9,11 @@ async function read(stream: ReadableStream<string>): Promise<string[]> {
   return chunks
 }
 
+async function* failing() {
+  yield { a: 1 }
+  throw new Error('boom')
+}
+
 type Row = { id: number; name: unknown; price?: number }
 const rows: Row[] = [
   { id: 1, name: 'plain', price: 1.5 },
@@ -19,6 +24,7 @@ const rows: Row[] = [
 
 async function* asyncRows<T>(items: T[]): AsyncGenerator<T> {
   for (const item of items) {
+    // oxlint-disable-next-line no-await-in-loop -- deliberately yields to the event loop per row
     await Promise.resolve()
     yield item
   }
@@ -90,10 +96,6 @@ describe('toCSVStream', () => {
   })
 
   it('errors the stream when the source throws', async () => {
-    async function* failing() {
-      yield { a: 1 }
-      throw new Error('boom')
-    }
     await expect(read(toCSVStream(failing()))).rejects.toThrow('boom')
   })
 
