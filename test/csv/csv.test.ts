@@ -6,6 +6,11 @@ const BOM = '﻿'
 const en = { locale: 'en-US' } as const
 const plain = { ...en, bom: false } as const
 
+function* rows() {
+  yield { a: 'x' }
+  yield { a: 'y' }
+}
+
 describe('toCSV', () => {
   it('uses the keys of the first row as columns by default', () => {
     expect(
@@ -33,10 +38,6 @@ describe('toCSV', () => {
   })
 
   it('accepts any iterable, including generators', () => {
-    function* rows() {
-      yield { a: 'x' }
-      yield { a: 'y' }
-    }
     expect(toCSV(rows(), plain)).toBe('a\r\nx\r\ny')
   })
 
