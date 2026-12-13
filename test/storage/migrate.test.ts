@@ -182,6 +182,22 @@ describe('createStore: migrate', () => {
     expect(migrate).not.toHaveBeenCalled()
   })
 
+  it('runs the README example', () => {
+    put('myapp:history', 1, ['a'])
+    put('myapp:theme', 1, 'dark')
+    const store = createStore<Schema>({
+      namespace: 'myapp',
+      version: 2,
+      migrate: (old, from) =>
+        from === 1 && 'history' in (old as object)
+          ? { recent: (old as { history: string[] }).history }
+          : (old as Partial<Schema>),
+    })
+    expect(store.get('recent')).toEqual(['a'])
+    expect(store.get('theme')).toBe('dark')
+    expect(localStorage.getItem('myapp:history')).toBeNull()
+  })
+
   it('types migrate', () => {
     expectTypeOf(createStore<Schema>)
       .parameter(0)
