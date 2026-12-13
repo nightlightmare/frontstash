@@ -1,6 +1,6 @@
 # 5. Package layout and size budgets
 
-Date: 2026-12-12 · Status: accepted
+Date: 2026-12-12 · Status: accepted; storage budget amended by [ADR 13](0013-storage-size-budget-v0.3.md)
 
 ## Context
 

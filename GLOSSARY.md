@@ -25,7 +25,7 @@ Terms used across frontstash code, docs and issues.
 - **StashError**: the single error type frontstash reports, with a `code`
   (`unavailable` | `quota` | `corrupt` | `migration_failed`).
 - **Store**: what `createStore` returns: typed `get`/`set`/`update`/`remove`/`has`/`keys`/
-  `clear`/`purgeExpired` over one namespace of one backend.
+  `clear`/`purgeExpired`/`subscribe` over one namespace of one backend.
 - **Namespace**: the store's key prefix; key `theme` of namespace `app` is stored as `app:theme`.
   Non-empty, without `:`. `clear()` and eviction never leave it.
 - **Backend**: where a store keeps its data: `'local'` (`localStorage`), `'session'`
@@ -36,14 +36,32 @@ Terms used across frontstash code, docs and issues.
   (default) or `'none'` (writes are dropped and fail).
 - **Probe**: the test write and removal `isStorageAvailable` performs to decide whether a Web
   Storage really works; cached per kind.
-- **Envelope**: the stored form of every value, `{"v":1,"e":<expiry>,"a":<last use>,"d":<data>}`;
+- **Envelope**: the stored form of every value, `{"v":<version>,"e":<expiry>,"a":<last use>,"d":<data>}`;
   `e` only with a TTL, `a` only with `evict-lru` (set on write, refreshed by `get` at most once
   per 60 s per key).
 - **TTL**: time to live of an entry: milliseconds or `'30s'`, `'15m'`, `'2h'`, `'7d'`. An
   **expired** entry reads as missing and is removed on read or by `purgeExpired()`.
 - **Live entry**: a stored, valid, unexpired envelope. `has`, `keys` and `get` only see live
   entries.
-- **Corrupt entry**: a stored value that cannot be deserialized or is not an envelope. Reported
-  as `StashError('corrupt')`, read as missing, left in place until overwritten or cleared.
+- **Corrupt entry**: a stored value that cannot be deserialized, is not an envelope, or has a
+  version newer than the store's. Reported as `StashError('corrupt')`, read as missing, left in
+  place until overwritten or cleared.
 - **Quota policy**: `onQuotaExceeded`, what `set` does when the storage is full: `evict-expired`
   (default), `evict-lru` (then least recently used entries) or `throw`.
+- **Version**: the store's data format version (`version`, default `1`), written to every
+  envelope as `v`.
+- **Stale record**: a live entry whose `v` is lower than the store's version; it is migrated (or,
+  without `migrate`, removed) before it is read.
+- **Migration**: running `migrate({ [key]: oldValue }, fromVersion)` on a stale record. It
+  returns a **migration patch**: store keys to write with the current version (a missing own key
+  removes the record, so a patch can rename keys); `undefined` deletes the record. A throwing
+  migration is reported as `StashError('migration_failed')` and leaves the record in place.
+- **Tagged value**: how the default serializer stores what plain JSON cannot: a string starting
+  with `\0` and a type letter (`B` BigInt, `D` Date, `u` undefined, `M` Map, `S` Set, `s` an
+  escaped string).
+- **Subscription**: a `subscribe(key, cb)` registration; `cb(value, source)` runs after every
+  change of that key and gets the value as `get(key)` returns it.
+- **Source**: who changed a subscribed key: `'local'` (a store in this tab) or `'other-tab'` (a
+  `storage` event from another tab of the origin).
+- **Local bus**: the in-tab registry of subscriptions that notifies every store sharing the same
+  storage object, since the `storage` event does not fire in the tab that wrote.
