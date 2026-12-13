@@ -1,6 +1,8 @@
 import { StashError, type StashErrorCode } from '../shared/errors'
+import { deserialize as fromJSON, serialize as toJSON } from '../shared/serialize'
 import { isEnvelope, isExpired, ttlToMs, type Envelope } from './envelope'
 import { isQuotaError } from './evict'
+import { emit, listen } from './events'
 import { MemoryStorage } from './memory'
 import { isStorageAvailable, webStorage } from './probe'
 import type { StorageLike, Store, StoreOptions, Ttl } from './types'
@@ -18,10 +20,12 @@ export function createStore<S extends Record<string, unknown>>(opts: StoreOption
   const {
     namespace,
     backend = 'local',
-    fallback = 'memory',
-    serialize = JSON.stringify,
-    deserialize = JSON.parse,
-    onQuotaExceeded = 'evict-expired',
+    fallback,
+    version = 1,
+    migrate,
+    serialize = toJSON,
+    deserialize = fromJSON,
+    onQuotaExceeded,
     onError,
   } = opts
   if (!namespace || namespace.includes(':')) {
@@ -31,19 +35,28 @@ export function createStore<S extends Record<string, unknown>>(opts: StoreOption
   const lru = onQuotaExceeded === 'evict-lru'
   let resolved: [StorageLike | undefined, Kind] | undefined
 
-  const report = (code: StashErrorCode, message: string, cause?: unknown): StashError => {
-    const err = new StashError(code, message, { cause })
+  /** Reports `code` for `what` (a key or a storage) to `onError` and returns the error. */
+  const report = (code: StashErrorCode, what: string, cause?: unknown): StashError => {
+    const err = new StashError(code, `${code}: ${what}`, { cause })
     onError?.(err)
     return err
   }
 
-  const use = (): [StorageLike | undefined, Kind] => (resolved ??= resolve())
+  // On first use, migrate every stale record at once, so a migration can also rename keys.
+  const use = (): [StorageLike | undefined, Kind] => {
+    if (!resolved) {
+      resolved = resolve()
+      const s = resolved[0]
+      if (migrate && s) for (const k of own(s)) read(k)
+    }
+    return resolved
+  }
   const resolve = (): [StorageLike | undefined, Kind] => {
     if (typeof backend === 'object') return [backend, 'custom']
     if (backend === 'memory') return [new MemoryStorage(), 'memory']
     if (isStorageAvailable(backend)) return [webStorage(backend), backend]
-    report('unavailable', `${backend}Storage is unavailable`)
-    return fallback === 'memory' ? [new MemoryStorage(), 'memory'] : [undefined, backend]
+    report('unavailable', `${backend}Storage`)
+    return fallback !== 'none' ? [new MemoryStorage(), 'memory'] : [undefined, backend]
   }
 
   const full = (key: keyof S): string => prefix + String(key)
@@ -63,7 +76,7 @@ export function createStore<S extends Record<string, unknown>>(opts: StoreOption
     try {
       raw = s.getItem(k)
     } catch (err) {
-      report('unavailable', `cannot read "${k}"`, err)
+      report('unavailable', k, err)
       return
     }
     if (raw === null) return
@@ -73,22 +86,37 @@ export function createStore<S extends Record<string, unknown>>(opts: StoreOption
     } catch (err) {
       env = err
     }
-    if (isEnvelope(env)) return env
-    if (loud) report('corrupt', `corrupt data in "${k}"`, env)
+    // A record from a newer version of the app is unreadable here, like corrupt data (ADR 11).
+    if (isEnvelope(env) && env.v <= version) return env
+    if (loud) report('corrupt', k, env)
     return false
   }
 
-  /** A live (present, valid, unexpired) envelope. Expired entries are removed on the way. */
+  /**
+   * A live (present, valid, unexpired, current version) envelope. Expired entries are removed on
+   * the way, stale ones migrated (ADR 11).
+   */
   const read = (k: string, loud?: boolean): Envelope | undefined => {
     const s = use()[0]
     const env = s && load(s, k, loud)
     if (!env) return
     if (isExpired(env, Date.now())) return void s!.removeItem(k)
-    return env
+    if (env.v === version) return env
+    if (!migrate) return void s!.removeItem(k)
+    try {
+      const key = k.slice(prefix.length)
+      const patch: Record<string, unknown> = migrate({ [key]: env.d }, env.v) ?? {}
+      for (const p of Object.keys(patch)) write(prefix + p, patch[p], env.e)
+      const d = Object.hasOwn(patch, key) ? patch[key] : undefined
+      if (d === undefined) s!.removeItem(k)
+      else return pack(d, env.e)
+    } catch (err) {
+      report('migration_failed', k, err)
+    }
   }
 
   const pack = (d: unknown, e?: number): Envelope => {
-    const env = { v: 1 } as Envelope
+    const env = { v: version } as Envelope
     if (e !== undefined) env.e = e
     if (lru) env.a = Date.now()
     env.d = d
@@ -119,8 +147,10 @@ export function createStore<S extends Record<string, unknown>>(opts: StoreOption
         oldest = k
       }
     }
-    if (oldest !== undefined) s.removeItem(oldest)
-    return oldest !== undefined
+    if (oldest === undefined) return false
+    s.removeItem(oldest)
+    emit(s, oldest)
+    return true
   }
 
   const write = (k: string, value: unknown, e?: number): boolean => {
@@ -130,7 +160,7 @@ export function createStore<S extends Record<string, unknown>>(opts: StoreOption
       return true
     }
     if (!s) {
-      report('unavailable', `cannot write "${k}": no storage`)
+      report('unavailable', k)
       return false
     }
     const raw = serialize(pack(value, e))
@@ -140,20 +170,25 @@ export function createStore<S extends Record<string, unknown>>(opts: StoreOption
         return true
       } catch (err) {
         if (!isQuotaError(err)) {
-          report('unavailable', `cannot write "${k}"`, err)
+          report('unavailable', k, err)
           return false
         }
-        const message = `quota exceeded writing "${k}"`
-        if (onQuotaExceeded === 'throw') throw report('quota', message, err)
+        if (onQuotaExceeded === 'throw') throw report('quota', k, err)
         if (!((first && purge(s) > 0) || (lru && dropOldest(s, k)))) {
-          report('quota', message, err)
+          report('quota', k, err)
           return false
         }
       }
     }
   }
 
-  return {
+  /** Tells subscribers of this tab about a successful write. */
+  const changed = (k: string, ok: boolean): boolean => {
+    if (ok) emit(use()[0], k)
+    return ok
+  }
+
+  const store = {
     get(key: keyof S, def?: unknown) {
       const k = full(key)
       const env = read(k, true)
@@ -168,13 +203,18 @@ export function createStore<S extends Record<string, unknown>>(opts: StoreOption
       }
       return env.d
     },
-    set: (key, value, o) => write(full(key), value, expiry(o?.ttl)),
+    set: (key, value, o) => changed(full(key), write(full(key), value, expiry(o?.ttl))),
     update(key, fn, o) {
       const k = full(key)
       const env = read(k, true)
-      return write(k, fn(env?.d as never), expiry(o?.ttl, env?.e))
+      return changed(k, write(k, fn(env?.d as never), expiry(o?.ttl, env?.e)))
     },
-    remove: (key) => use()[0]?.removeItem(full(key)),
+    remove(key) {
+      const k = full(key)
+      const s = use()[0]
+      s?.removeItem(k)
+      changed(k, !!s)
+    },
     has: (key) => !!read(full(key), true),
     keys() {
       const s = use()[0]
@@ -186,14 +226,22 @@ export function createStore<S extends Record<string, unknown>>(opts: StoreOption
     },
     clear() {
       const s = use()[0]
-      if (s) for (const k of own(s)) s.removeItem(k)
+      if (s) {
+        for (const k of own(s)) {
+          s.removeItem(k)
+          emit(s, k)
+        }
+      }
     },
     purgeExpired() {
       const s = use()[0]
       return s ? purge(s) : 0
     },
+    subscribe: (key, cb) =>
+      listen(use()[0], full(key), (source) => cb(store.get(key) as never, source)),
     get backend() {
       return use()[1]
     },
   } as Store<S>
+  return store
 }

@@ -47,7 +47,7 @@ describe('serialize / deserialize', () => {
   it('escapes strings that look like tags', () => {
     const tricky = ['\0', '\0u', '\0B1', '\0D0', '\0M', '\0S', '\0s', '\0sx']
     expect(roundTrip(tricky)).toStrictEqual(tricky)
-    expect(roundTrip(['\0M', []])).toStrictEqual(['\0M', []])
+    expect(roundTrip(['\0M[]', '\0S[1]'])).toStrictEqual(['\0M[]', '\0S[1]'])
     expect(roundTrip(new Map([['\0S', '\0M']]))).toStrictEqual(new Map([['\0S', '\0M']]))
     expect(roundTrip({ '\0u': '\0u' })).toStrictEqual({ '\0u': '\0u' })
   })
