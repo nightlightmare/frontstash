@@ -67,6 +67,8 @@ downloadCSV(orders, 'orders.csv', {
 - **CSV injection protection** on by default: text cells starting with `=`, `+`, `-`, `@`, tab or CR get a `'` prefix; numbers are left alone, so negatives stay numbers
 - Streaming mode for large exports: `toCSVStream(rows)`
 
+Tested in CI by converting the output to XLSX with LibreOffice in Russian and English locale settings, and by hand in Excel, Numbers and Google Sheets before major releases ([checklist](docs/excel-checklist.md)).
+
 **`frontstash/csv` also works in Node** (and Bun, Deno): generate CSV on the server with the same Excel-friendly defaults.
 
 ## Downloads in one line
@@ -165,6 +167,24 @@ sanitizeFilename(name: string, opts?: { replacement?: string; maxLength?: number
 ```
 
 `sanitizeFilename` replaces characters Windows forbids (`<>:"/\|?*` and control characters, with `_` by default), escapes reserved device names (`CON`, `NUL`, `COM1`…), drops trailing dots and spaces, normalizes unicode to NFC and limits the length to 255 while keeping the extension. It returns `'download'` if nothing usable is left.
+
+## SSR (Next.js, Nuxt)
+
+Every subpath is safe to import and call on the server: stores fall back to memory and `download*` calls do nothing. Read stored values in the browser after hydration so the server and the first client render agree. [`examples/`](examples) has minimal Next.js (app router) and Nuxt apps showing this; CI builds both and checks their server-rendered HTML.
+
+```tsx
+'use client'
+const store = createStore<{ theme: 'light' | 'dark' }>({ namespace: 'app' })
+
+export function Theme() {
+  const theme = useSyncExternalStore(
+    (cb) => store.subscribe('theme', cb),
+    () => store.get('theme', 'light'),
+    () => 'light', // server snapshot
+  )
+  // ...
+}
+```
 
 ## Size
 
