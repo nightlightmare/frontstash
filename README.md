@@ -113,7 +113,7 @@ store.backend // 'local' | 'session' | 'memory' | 'custom': the storage actually
 - **Availability** is checked with a test write (the object alone proves nothing in old Safari private mode) and cached. Unavailable storage triggers `onError(unavailable)` once and falls back to a private in-memory store.
 - **Stored format:** `{"v":1,"e":1735689600000,"d":<value>}` (`e` only with a TTL). `set(key, undefined)` removes the key.
 - **Corrupt data** (invalid JSON, a value without the envelope) triggers `onError(corrupt)` and reads as missing; it stays in place until overwritten.
-- **Full quota** (`QuotaExceededError`, `code 22`, `NS_ERROR_DOM_QUOTA_REACHED`): expired entries of the namespace are evicted and the write is retried; with `'evict-lru'` the least recently used entries go next. If it still does not fit, `onError(quota)` fires and `set` returns `false`. Only `'throw'` makes `set` throw.
+- **Full quota** (`QuotaExceededError`, `code 22`, `NS_ERROR_DOM_QUOTA_REACHED`): expired entries of the namespace are evicted and the write is retried; with `'evict-lru'` the least recently used entries go next (last use is recorded on write and refreshed by `get` at most once a minute per key, so reads do not cause a write and a cross-tab `storage` event each time). If it still does not fit, `onError(quota)` fires and `set` returns `false`. Only `'throw'` makes `set` throw.
 
 ### `frontstash/csv`
 

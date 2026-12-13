@@ -37,7 +37,8 @@ Terms used across frontstash code, docs and issues.
 - **Probe**: the test write and removal `isStorageAvailable` performs to decide whether a Web
   Storage really works; cached per kind.
 - **Envelope**: the stored form of every value, `{"v":1,"e":<expiry>,"a":<last use>,"d":<data>}`;
-  `e` only with a TTL, `a` only with `evict-lru`.
+  `e` only with a TTL, `a` only with `evict-lru` (set on write, refreshed by `get` at most once
+  per 60 s per key).
 - **TTL**: time to live of an entry: milliseconds or `'30s'`, `'15m'`, `'2h'`, `'7d'`. An
   **expired** entry reads as missing and is removed on read or by `purgeExpired()`.
 - **Live entry**: a stored, valid, unexpired envelope. `has`, `keys` and `get` only see live

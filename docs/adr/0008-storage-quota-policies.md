@@ -1,6 +1,7 @@
 # 8. Storage quota handling
 
-Date: 2026-12-13 · Status: accepted
+Date: 2026-12-13 · Status: accepted; access time refresh on `get` amended by
+[ADR 9](0009-storage-lru-access-refresh-throttle.md)
 
 ## Context
 
@@ -22,9 +23,13 @@ may be evicted.
   unless asked to.
 - **`'evict-lru'`.** Remove expired entries first, then the least recently used entry, one at a
   time, retrying after each, until the write fits or nothing is left (then `quota` + `false`).
-  Use is tracked in the envelope's `a` field: set on every write and refreshed on every successful
-  `get` (best effort; a failing refresh is ignored). Entries without `a` (written by a store with
-  another policy) count as the oldest. Tracking costs one extra write per `get`, which is why it
+  Use is tracked in the envelope's `a` field: set on every write and refreshed on a successful
+  `get` (best effort; a failing refresh is ignored) at most once per 60 s per key, see
+  [ADR 9](0009-storage-lru-access-refresh-throttle.md). Entries without `a` (written by a store
+  with another policy) count as the oldest. Tracking costs extra writes on `get`, which is why it
   is only on with this policy.
 - **`'throw'`.** No eviction: report `StashError('quota')` via `onError` and throw the same error
   from `set`/`update`. The only case where the store throws at runtime.
+
+The spec's `onQuotaExceeded` comment has since been corrected to match this decision (`set`
+returns `false` and calls `onError`; only `'throw'` throws).
