@@ -2,17 +2,17 @@
 
 > Typed browser storage with TTL, migrations and safe fallbacks, plus Excel-friendly CSV export and one-line file downloads. Zero dependencies, SSR-safe.
 
-## 1. Название и уникальность
+## 1. Name and uniqueness
 
-- **npm:** `frontstash` свободно (проверено 23.10.2026), `front-stash` тоже свободно.
-- **PyPI:** не требуется, пакет только для браузера.
-- Смысл названия: *stash* значит «припрятать». Пакет хранит данные на фронтенде и выгружает их пользователю в файл.
+- **npm:** `frontstash` is available (checked 23.10.2026), `front-stash` is available too.
+- **PyPI:** not needed, the package is browser-only.
+- Meaning of the name: *stash* means "to tuck away". The package keeps data on the frontend and hands it to the user as a file.
 
-### Почему объединены хранилище, CSV и скачивание
+### Why storage, CSV and downloads are combined
 
-Все три модуля работают с данными на стороне браузера и решают одну задачу: сохранить данные, локально или файлом у пользователя. У них общие требования: SSR-безопасность (никакого доступа к `window` при импорте), обработка ограничений браузеров и общий слой сериализации. Модули импортируются раздельно (`frontstash/storage`, `frontstash/csv`, `frontstash/download`).
+All three modules work with data on the browser side and solve one task: keeping data, either locally or as a file on the user's machine. They share requirements: SSR safety (no access to `window` on import), handling of browser restrictions and a common serialization layer. The modules are imported separately (`frontstash/storage`, `frontstash/csv`, `frontstash/download`).
 
-## 2. Описания для публикации
+## 2. Publishing descriptions
 
 **npm `description`:**
 `Typed localStorage with TTL, migrations & safe fallbacks + Excel-friendly CSV export + file downloads. Zero deps, SSR-safe.`
@@ -22,21 +22,21 @@
 
 **Keywords:** `localstorage`, `sessionstorage`, `storage`, `ttl`, `typed`, `csv`, `excel`, `export`, `download`, `blob`, `bom`, `csv-injection`, `ssr`.
 
-## 3. Полное описание пакета
+## 3. Full package description
 
-### Проблема
+### Problem
 
-**Хранилище.** `localStorage.setItem` бросает исключение в приватном режиме старых Safari, при переполнении квоты и в iframe с заблокированными cookies. `JSON.parse` падает на испорченных данных. TTL, версии формата данных и синхронизацию между вкладками каждый пишет сам. На сервере (Next.js, Nuxt) обращение к `localStorage` при импорте модуля ломает SSR.
+**Storage.** `localStorage.setItem` throws in private mode of old Safari versions, when the quota is exceeded and in iframes with blocked cookies. `JSON.parse` fails on corrupted data. Everyone writes TTL, data format versions and cross-tab sync on their own. On the server (Next.js, Nuxt), touching `localStorage` at module import breaks SSR.
 
-**CSV.** Файл, собранный через `rows.map(r => r.join(','))`, в русскоязычном Excel открывается одной колонкой (Excel с русской локалью ждёт `;`), кириллица превращается в кракозябры без BOM, а значения с запятыми, кавычками и переносами строк ломают структуру. Кроме того, ячейки, начинающиеся с `=`, `+`, `-`, `@`, Excel выполняет как формулы: это уязвимость CSV injection, о которой почти никто не помнит.
+**CSV.** A file built with `rows.map(r => r.join(','))` opens as a single column in Russian-language Excel (Excel with a Russian locale expects `;`), Cyrillic turns into mojibake without a BOM, and values with commas, quotes and line breaks break the structure. On top of that, Excel executes cells starting with `=`, `+`, `-`, `@` as formulas: this is the CSV injection vulnerability that almost nobody remembers.
 
-**Скачивание.** Код `URL.createObjectURL` → `<a download>` → `click` → `revokeObjectURL` копируется из проекта в проект, часто без `revoke` (утечка памяти) или с `revoke` слишком рано (в Safari и Firefox скачивание отменяется).
+**Downloads.** The `URL.createObjectURL` → `<a download>` → `click` → `revokeObjectURL` code is copied from project to project, often without `revoke` (a memory leak) or with `revoke` too early (Safari and Firefox cancel the download).
 
-### Решение
+### Solution
 
-- `frontstash/storage`: типизированное хранилище с namespace, TTL, версиями и миграциями, безопасным fallback в память, обработкой квоты и подпиской на изменения (включая другие вкладки).
-- `frontstash/csv`: корректный по RFC 4180 генератор CSV с режимом совместимости с Excel (BOM, автоматический выбор разделителя по локали), защитой от CSV injection и потоковой генерацией для больших объёмов.
-- `frontstash/download`: скачивание строк, Blob, JSON и CSV одной функцией, с корректным освобождением ресурсов.
+- `frontstash/storage`: typed storage with a namespace, TTL, versions and migrations, a safe in-memory fallback, quota handling and change subscriptions (including other tabs).
+- `frontstash/csv`: an RFC 4180 compliant CSV generator with an Excel compatibility mode (BOM, automatic delimiter choice by locale), CSV injection protection and streaming generation for large volumes.
+- `frontstash/download`: downloads of strings, Blobs, JSON and CSV with one function, with proper resource cleanup.
 
 ## 4. API
 
@@ -47,15 +47,15 @@ type Backend = 'local' | 'session' | 'memory' | StorageLike;
 interface StorageLike { getItem(k: string): string | null; setItem(k: string, v: string): void; removeItem(k: string): void; key(i: number): string | null; readonly length: number }
 
 interface StoreOptions<S extends Record<string, unknown>> {
-  namespace: string;                       // префикс ключей: "ns:key"
-  backend?: Backend;                       // по умолчанию 'local'
-  fallback?: 'memory' | 'none';            // если backend недоступен; по умолчанию 'memory'
-  version?: number;                        // текущая версия формата данных
+  namespace: string;                       // key prefix: "ns:key"
+  backend?: Backend;                       // default 'local'
+  fallback?: 'memory' | 'none';            // if the backend is unavailable; default 'memory'
+  version?: number;                        // current data format version
   migrate?: (old: unknown, fromVersion: number) => Partial<S> | undefined;
-  serialize?: (v: unknown) => string;      // по умолчанию JSON с поддержкой Date, Map, Set, BigInt
+  serialize?: (v: unknown) => string;      // by default JSON with Date, Map, Set, BigInt
   deserialize?: (s: string) => unknown;
-  onQuotaExceeded?: 'evict-expired' | 'evict-lru' | 'throw'; // по умолчанию 'evict-expired'; если места не хватило, set возвращает false и вызывает onError, бросает только 'throw'
-  onError?: (err: StashError) => void;     // испорченные данные, квота, недоступность
+  onQuotaExceeded?: 'evict-expired' | 'evict-lru' | 'throw'; // default 'evict-expired'; if space is still short, set returns false and calls onError, only 'throw' throws
+  onError?: (err: StashError) => void;     // corrupted data, quota, unavailability
 }
 
 interface Store<S extends Record<string, unknown>> {
@@ -66,17 +66,17 @@ interface Store<S extends Record<string, unknown>> {
   remove(key: keyof S): void;
   has(key: keyof S): boolean;
   keys(): (keyof S)[];
-  clear(): void;                           // удаляет только ключи этого namespace
+  clear(): void;                           // removes only this namespace's keys
   purgeExpired(): number;
   subscribe<K extends keyof S>(key: K, cb: (value: S[K] | undefined, source: 'local' | 'other-tab') => void): () => void;
-  readonly backend: 'local' | 'session' | 'memory' | 'custom'; // фактически используемый
+  readonly backend: 'local' | 'session' | 'memory' | 'custom'; // the one actually in use
 }
 
 function createStore<S extends Record<string, unknown>>(opts: StoreOptions<S>): Store<S>;
 function isStorageAvailable(kind: 'local' | 'session'): boolean;
 ```
 
-Формат записи: `{"v":1,"e":1735689600000,"d":<value>}`, где `v` хранит версию, `e` время истечения (опционально), `d` данные. Компактно и расширяемо.
+Record format: `{"v":1,"e":1735689600000,"d":<value>}`, where `v` holds the version, `e` the expiry time (optional), `d` the data. Compact and extensible.
 
 ### 4.2 `frontstash/csv`
 
@@ -84,20 +84,20 @@ function isStorageAvailable(kind: 'local' | 'session'): boolean;
 interface Column<R> {
   key?: keyof R;
   header: string;
-  value?: (row: R) => unknown;             // вычисляемое значение
-  format?: (v: unknown) => string;         // например, форматирование дат и чисел
+  value?: (row: R) => unknown;             // computed value
+  format?: (v: unknown) => string;         // e.g. formatting dates and numbers
 }
 
 interface CsvOptions<R> {
-  columns?: Column<R>[];                   // по умолчанию ключи первой строки
-  delimiter?: ',' | ';' | '\t' | 'auto';   // 'auto': ';' для локалей с десятичной запятой (ru, de, fr…), иначе ','
-  eol?: '\r\n' | '\n';                     // по умолчанию '\r\n' (RFC 4180)
-  bom?: boolean;                           // по умолчанию true (нужно Excel для UTF-8)
-  header?: boolean;                        // по умолчанию true
-  quote?: 'auto' | 'all';                  // по умолчанию 'auto'
-  injectionGuard?: boolean;                // по умолчанию true: префикс ' для =,+,-,@,\t,\r
-  locale?: string;                         // для 'auto' и форматирования чисел; по умолчанию navigator.language или 'en'
-  decimalSeparator?: 'auto' | '.' | ',';   // для чисел; 'auto' по локали
+  columns?: Column<R>[];                   // default: keys of the first row
+  delimiter?: ',' | ';' | '\t' | 'auto';   // 'auto': ';' for locales with a decimal comma (ru, de, fr…), otherwise ','
+  eol?: '\r\n' | '\n';                     // default '\r\n' (RFC 4180)
+  bom?: boolean;                           // default true (Excel needs it for UTF-8)
+  header?: boolean;                        // default true
+  quote?: 'auto' | 'all';                  // default 'auto'
+  injectionGuard?: boolean;                // default true: ' prefix for =,+,-,@,\t,\r
+  locale?: string;                         // for 'auto' and number formatting; default navigator.language or 'en'
+  decimalSeparator?: 'auto' | '.' | ',';   // for numbers; 'auto' by locale
 }
 
 function toCSV<R extends object>(rows: Iterable<R>, opts?: CsvOptions<R>): string;
@@ -111,29 +111,29 @@ function escapeCsvCell(value: unknown, opts?: Pick<CsvOptions<unknown>, 'delimit
 function downloadFile(data: string | Blob | ArrayBuffer | Uint8Array, filename: string, opts?: { mime?: string }): void;
 function downloadJSON(value: unknown, filename: string, opts?: { space?: number }): void;
 function downloadCSV<R extends object>(rows: Iterable<R>, filename: string, opts?: CsvOptions<R>): void;
-function downloadURL(url: string, filename?: string): void;  // для same-origin и data:/blob: URL
+function downloadURL(url: string, filename?: string): void;  // for same-origin and data:/blob: URLs
 function sanitizeFilename(name: string, opts?: { replacement?: string; maxLength?: number }): string;
 ```
 
-## 5. Архитектура
+## 5. Architecture
 
 ```
 frontstash/
 ├─ src/
 │  ├─ shared/
-│  │  ├─ env.ts            # isBrowser, ленивые геттеры window/document (SSR-safe)
-│  │  ├─ serialize.ts      # JSON с типами: Date, Map, Set, BigInt, undefined в объектах
-│  │  └─ errors.ts         # StashError с кодами: unavailable | quota | corrupt | migration_failed
+│  │  ├─ env.ts            # isBrowser, lazy window/document getters (SSR-safe)
+│  │  ├─ serialize.ts      # JSON with types: Date, Map, Set, BigInt, undefined in objects
+│  │  └─ errors.ts         # StashError with codes: unavailable | quota | corrupt | migration_failed
 │  ├─ storage/
-│  │  ├─ probe.ts          # проверка доступности (тестовая запись/удаление), кэш результата
-│  │  ├─ memory.ts         # MemoryStorage, совместимый со StorageLike
-│  │  ├─ envelope.ts       # упаковка { v, e, d }, проверка TTL
-│  │  ├─ evict.ts          # стратегии освобождения места
-│  │  ├─ events.ts         # слушатель 'storage' + локальная шина для своей вкладки
+│  │  ├─ probe.ts          # availability check (test write/remove), cached result
+│  │  ├─ memory.ts         # MemoryStorage compatible with StorageLike
+│  │  ├─ envelope.ts       # { v, e, d } wrapping, TTL check
+│  │  ├─ evict.ts          # space eviction strategies
+│  │  ├─ events.ts         # 'storage' listener + local bus for the current tab
 │  │  └─ store.ts
 │  ├─ csv/
 │  │  ├─ escape.ts
-│  │  ├─ locale.ts         # выбор разделителя по Intl.NumberFormat(locale).formatToParts
+│  │  ├─ locale.ts         # delimiter choice via Intl.NumberFormat(locale).formatToParts
 │  │  ├─ csv.ts
 │  │  └─ stream.ts
 │  └─ download/
@@ -142,62 +142,62 @@ frontstash/
 └─ package.json            # exports: ".", "./storage", "./csv", "./download"; sideEffects: false
 ```
 
-**Ключевые решения:**
+**Key decisions:**
 
-- **SSR-безопасность.** Ни один модуль не обращается к `window`, `document`, `localStorage` при импорте. Доступ ленивый, в момент первого вызова. На сервере `createStore` с `fallback: 'memory'` работает в памяти, а `download*` выполняет no-op с предупреждением в dev-режиме.
-- **Проверка доступности** выполняется пробной записью. Само наличие `window.localStorage` ничего не гарантирует: в Safari private старых версий объект есть, но `setItem` бросает исключение.
-- **Синхронизация вкладок.** Событие `storage` не срабатывает в той же вкладке, поэтому для своей вкладки используется внутренняя шина. В итоге `subscribe` срабатывает одинаково для обоих источников, с флагом `source`.
-- **Выбор разделителя CSV:** если десятичный разделитель локали — запятая, используется `;`. Так ведёт себя Excel, это определяется через `Intl` без таблиц локалей.
-- **Защита от CSV injection** реализована по рекомендации OWASP: префикс `'` для значений, начинающихся с опасных символов. Числа (тип `number`) не экранируются, поэтому отрицательные числа остаются числами.
-- **Скачивание:** `revokeObjectURL` вызывается через `setTimeout(…, 0)` после `click`, а для Safari с задержкой ~1 с. Элемент `<a>` добавляется в DOM, иначе Firefox не скачивает.
-- **Бюджет размера:** storage ≤ 2,2 КБ (до v0.3 было 2 КБ, см. ADR 13), csv ≤ 1,2 КБ, download ≤ 0,6 КБ min+gzip. Бюджет модуля относится к типичному импорту (например, download без `downloadCSV`, который тянет за собой CSV-writer); полный subpath и корневой entry имеют собственные лимиты в `size-limit`.
+- **SSR safety.** No module touches `window`, `document` or `localStorage` on import. Access is lazy, at the first call. On the server, `createStore` with `fallback: 'memory'` works in memory, and `download*` is a no-op with a warning in dev mode.
+- **Availability check** is done with a test write. The mere presence of `window.localStorage` guarantees nothing: in private mode of old Safari versions the object exists, but `setItem` throws.
+- **Tab sync.** The `storage` event does not fire in the same tab, so an internal bus is used for the current tab. As a result, `subscribe` fires the same way for both sources, with a `source` flag.
+- **CSV delimiter choice:** if the locale's decimal separator is a comma, `;` is used. This is how Excel behaves, and it is detected via `Intl` without locale tables.
+- **CSV injection protection** follows the OWASP recommendation: a `'` prefix for values starting with dangerous characters. Numbers (type `number`) are not escaped, so negative numbers stay numbers.
+- **Downloads:** `revokeObjectURL` is called via `setTimeout(…, 0)` after `click`, and for Safari with a ~1 s delay. The `<a>` element is added to the DOM, otherwise Firefox does not download.
+- **Size budget:** storage ≤ 2.2 kB (2 kB before v0.3, see ADR 13), csv ≤ 1.2 kB, download ≤ 0.6 kB min+gzip. A module budget applies to its typical import (e.g. download without `downloadCSV`, which pulls in the CSV writer); the full subpath and the root entry have their own limits in `size-limit`.
 
-## 6. Тест-план
+## 6. Test plan
 
 ### 6.1 Unit (Vitest + happy-dom)
 
 - **storage:**
   - get/set/remove/has/keys/clear;
-  - `clear` не трогает чужие namespace и ключи без префикса;
-  - TTL: запись истекает; `get` после истечения возвращает fallback и удаляет запись; `purgeExpired` возвращает число удалённых; строковые TTL (`'15m'`, `'7d'`);
-  - миграции: старая версия → `migrate` вызывается один раз, результат сохраняется с новой версией; `migrate` вернул `undefined` → запись удаляется; исключение в `migrate` → `onError(migration_failed)`, приложение не падает;
-  - испорченные данные (невалидный JSON, чужой формат без конверта) → `onError(corrupt)`, `get` возвращает fallback;
-  - сериализация: Date, Map, Set, BigInt проходят круг set → get без потерь;
-  - квота: мок `setItem`, бросающий `QuotaExceededError` (включая вариант с `code 22` и `name 'NS_ERROR_DOM_QUOTA_REACHED'` для старых Firefox) → сначала вытесняются истёкшие записи, затем LRU (если включено), иначе `set` возвращает `false`;
-  - недоступность: `localStorage` бросает исключение при доступе к свойству (SecurityError в sandbox iframe) → fallback на память, `store.backend === 'memory'`;
-  - subscribe: локальные изменения, синтетическое событие `storage` из «другой вкладки», отписка.
+  - `clear` does not touch other namespaces or unprefixed keys;
+  - TTL: an entry expires; `get` after expiry returns the fallback and removes the entry; `purgeExpired` returns the number removed; string TTLs (`'15m'`, `'7d'`);
+  - migrations: old version → `migrate` is called once, the result is saved with the new version; `migrate` returned `undefined` → the entry is removed; an exception in `migrate` → `onError(migration_failed)`, the app does not crash;
+  - corrupted data (invalid JSON, a foreign format without an envelope) → `onError(corrupt)`, `get` returns the fallback;
+  - serialization: Date, Map, Set, BigInt survive the set → get round trip without loss;
+  - quota: a `setItem` mock throwing `QuotaExceededError` (including the `code 22` variant and `name 'NS_ERROR_DOM_QUOTA_REACHED'` for old Firefox) → expired entries are evicted first, then LRU (if enabled), otherwise `set` returns `false`;
+  - unavailability: `localStorage` throws on property access (SecurityError in a sandboxed iframe) → fallback to memory, `store.backend === 'memory'`;
+  - subscribe: local changes, a synthetic `storage` event from "another tab", unsubscribe.
 - **csv:**
-  - экранирование: запятые, точки с запятой, кавычки, `\n`, `\r\n`, ведущие и замыкающие пробелы, пустые строки, `null` и `undefined`;
-  - injection guard для каждого опасного символа; числа не затрагиваются;
-  - `delimiter: 'auto'` для `ru-RU`, `de-DE`, `en-US`, `en-GB`;
-  - BOM присутствует или отсутствует;
-  - колонки с `value` и `format`; порядок колонок;
-  - поток: результат `toCSVStream` идентичен `toCSV`.
-- **download:** проверка через шпионы: создан `<a>` с правильными `download` и `href`, вызван `click`, `revokeObjectURL` вызван после клика, элемент удалён; `sanitizeFilename` для запрещённых символов Windows, зарезервированных имён (`CON`, `NUL`), длины и юникода.
+  - escaping: commas, semicolons, quotes, `\n`, `\r\n`, leading and trailing spaces, empty strings, `null` and `undefined`;
+  - injection guard for each dangerous character; numbers are not affected;
+  - `delimiter: 'auto'` for `ru-RU`, `de-DE`, `en-US`, `en-GB`;
+  - BOM present or absent;
+  - columns with `value` and `format`; column order;
+  - stream: `toCSVStream` output is identical to `toCSV`.
+- **download:** checked with spies: an `<a>` is created with the correct `download` and `href`, `click` is called, `revokeObjectURL` is called after the click, the element is removed; `sanitizeFilename` for Windows-forbidden characters, reserved names (`CON`, `NUL`), length and unicode.
 
 ### 6.2 Property-based
 
-- Для любых строк с любыми символами `parseCSV(toCSV(rows))` возвращает исходные `rows`. Эталонный парсер `papaparse` используется только в dev-зависимостях.
-- Для любых значений, поддерживаемых сериализатором, круг set → get сохраняет значение.
+- For any strings with any characters, `parseCSV(toCSV(rows))` returns the original `rows`. The reference parser `papaparse` is used only as a dev dependency.
+- For any values supported by the serializer, the set → get round trip preserves the value.
 
-### 6.3 Реальные браузеры (Playwright: Chromium, Firefox, WebKit)
+### 6.3 Real browsers (Playwright: Chromium, Firefox, WebKit)
 
-- Реальное скачивание: событие `download` в Playwright, проверка имени файла и содержимого байт-в-байт (включая BOM).
-- Синхронизация двух вкладок через реальное событие `storage`.
-- Переполнение квоты реальными данными (~5–10 МБ) и проверка стратегии вытеснения.
-- WebKit в ephemeral-контексте как приближение приватного режима.
+- Real download: the Playwright `download` event, checking the file name and the content byte for byte (including the BOM).
+- Sync of two tabs via a real `storage` event.
+- Quota overflow with real data (~5–10 MB) and a check of the eviction strategy.
+- WebKit in an ephemeral context as an approximation of private mode.
 
-### 6.4 Совместимость с Excel (автоматизированное приближение)
+### 6.4 Excel compatibility (automated approximation)
 
-- В CI LibreOffice headless конвертирует сгенерированный CSV в XLSX с параметрами фильтра, имитирующими русскую локаль. Затем XLSX читается через SheetJS: проверяется число колонок, кириллица и то, что ячейки с `=SUM(...)` остались текстом.
-- Ручной чек-лист перед мажорными релизами: Excel 365 Windows (RU и EN локаль), Excel для Mac, Numbers, Google Sheets (импорт).
+- In CI, LibreOffice headless converts the generated CSV to XLSX with filter options mimicking the Russian locale. The XLSX is then read with SheetJS, checking the column count, Cyrillic and that cells with `=SUM(...)` stayed text.
+- Manual checklist before major releases: Excel 365 Windows (RU and EN locale), Excel for Mac, Numbers, Google Sheets (import).
 
 ### 6.5 SSR
 
-- Тест в чистом Node без DOM: импорт всех модулей не бросает исключений; `createStore` работает в памяти; `download*` выполняет no-op.
-- Smoke-тест в Next.js (app router) и Nuxt в `examples/` в рамках CI.
+- Test in plain Node without a DOM: importing all modules does not throw; `createStore` works in memory; `download*` is a no-op.
+- Smoke test in Next.js (app router) and Nuxt in `examples/` as part of CI.
 
-## 7. README для GitHub
+## 7. GitHub README
 
 ````markdown
 # 🗄️ frontstash
@@ -280,7 +280,7 @@ Object URLs are revoked at the right moment, filenames are sanitized.
 MIT © Your Name
 ````
 
-## 8. Особенности для npm
+## 8. npm specifics
 
 ```json
 {
@@ -298,49 +298,49 @@ MIT © Your Name
 }
 ```
 
-Модуль `csv` работает и в Node (генерация CSV на сервере). Это стоит отметить в README отдельной строкой: дополнительная аудитория.
+The `csv` module also works in Node (generating CSV on the server). This is worth a separate line in the README: an extra audience.
 
 ## 9. PyPI
 
-Не применимо: пакет решает браузерные задачи. Для Python есть встроенный модуль `csv`. Задачу «CSV для Excel с BOM и защитой от injection» в Python можно вынести в маленький пакет позже (см. план расширения), но это отдельный продукт.
+Not applicable: the package solves browser problems. Python has the built-in `csv` module. The "CSV for Excel with BOM and injection protection" task in Python could become a small package later (see the expansion plan), but that is a separate product.
 
-## 10. План расширения
+## 10. Expansion plan
 
-### Этап 1: MVP (v0.1–v0.3)
+### Stage 1: MVP (v0.1–v0.3)
 
-1. **v0.1:** `download` и `csv` (самая острая боль, быстрый результат).
-2. **v0.2:** `storage` без миграций: namespace, TTL, fallback, quota.
-3. **v0.3:** миграции, subscribe, синхронизация вкладок, расширенная сериализация.
+1. **v0.1:** `download` and `csv` (the sharpest pain, a quick win).
+2. **v0.2:** `storage` without migrations: namespace, TTL, fallback, quota.
+3. **v0.3:** migrations, subscribe, tab sync, extended serialization.
 
-### Этап 2: развитие модулей
+### Stage 2: growing the modules
 
 - **`frontstash/storage`:**
-  - валидация через Standard Schema (`schema: { theme: z.enum([...]) }`): невалидные данные считаются испорченными;
-  - бэкенд IndexedDB с тем же API, но асинхронным (`createAsyncStore`) для больших данных и Blob. Минимальная обёртка над IDB без зависимостей;
-  - шифрование значений через WebCrypto (`encrypt: { key }`) для чувствительных черновиков. В README обязательно честно описать, от чего это защищает (физический доступ к диску) и от чего нет (XSS);
-  - сжатие больших значений через `CompressionStream` (асинхронный режим);
-  - адаптер cookies для данных, которые нужны серверу при SSR.
+  - validation via Standard Schema (`schema: { theme: z.enum([...]) }`): invalid data counts as corrupted;
+  - an IndexedDB backend with the same API, but asynchronous (`createAsyncStore`), for large data and Blobs. A minimal IDB wrapper without dependencies;
+  - value encryption via WebCrypto (`encrypt: { key }`) for sensitive drafts. The README must state honestly what this protects against (physical access to the disk) and what it does not (XSS);
+  - compression of large values via `CompressionStream` (async mode);
+  - a cookies adapter for data the server needs during SSR.
 - **`frontstash/csv`:**
-  - парсер `parseCSV` с автоопределением разделителя и кодировки, включая Windows-1251 через `TextDecoder('windows-1251')`, для импорта файлов, которые пользователи присылают из 1С и старого Excel. Сильная ниша для русскоязычной аудитории;
-  - экспорт в XLSX без зависимостей (минимальный генератор SpreadsheetML, только данные и базовые типы ячеек). Это закрывает вопрос «а можно сразу в Excel?» без 500 КБ SheetJS. Вынести отдельным subpath `frontstash/xlsx`, чтобы не раздувать остальное;
-  - типизированные колонки: даты в ISO или по локали, числа с локальным десятичным разделителем.
+  - a `parseCSV` parser with delimiter and encoding auto-detection, including Windows-1251 via `TextDecoder('windows-1251')`, for importing files users send from 1C and old Excel. A strong niche for the Russian-speaking audience;
+  - XLSX export without dependencies (a minimal SpreadsheetML generator, data and basic cell types only). This answers "can it go straight to Excel?" without 500 kB of SheetJS. Ship it as a separate subpath `frontstash/xlsx` so the rest does not bloat;
+  - typed columns: dates in ISO or by locale, numbers with the locale's decimal separator.
 - **`frontstash/download`:**
-  - `downloadZip(files)` с минимальным ZIP-генератором (store без сжатия или deflate через `CompressionStream`);
-  - потоковое сохранение больших файлов через File System Access API с fallback;
-  - `copyToClipboard(text | blob)` с fallback на `execCommand`: из той же категории «браузерных выгрузок».
+  - `downloadZip(files)` with a minimal ZIP generator (store without compression, or deflate via `CompressionStream`);
+  - streaming save of large files via the File System Access API with a fallback;
+  - `copyToClipboard(text | blob)` with an `execCommand` fallback: from the same "browser export" category.
 
-### Этап 3: интеграции
+### Stage 3: integrations
 
-- **`@frontstash/react`:** `useStored(store, 'theme')` на `useSyncExternalStore` (корректно для SSR и concurrent rendering).
-- **`@frontstash/vue`:** `useStored` как `ref` с двусторонней синхронизацией.
-- Адаптеры для Zustand persist и Pinia persist, чтобы получить их хранилища с TTL и миграциями.
+- **`@frontstash/react`:** `useStored(store, 'theme')` built on `useSyncExternalStore` (correct for SSR and concurrent rendering).
+- **`@frontstash/vue`:** `useStored` as a `ref` with two-way sync.
+- Adapters for Zustand persist and Pinia persist, giving their stores TTL and migrations.
 
-### Этап 4: продвижение
+### Stage 4: promotion
 
-- Демо-страница: кнопки «скачать CSV наивно» и «скачать через frontstash» с инструкцией открыть оба файла в Excel. Наглядная разница лучше любого текста.
-- Статья о CSV injection с примером атаки (безопасным) и тем, как пакет её закрывает: такие статьи хорошо расходятся среди безопасников и тимлидов.
-- Статья на Хабре «Почему ваш CSV открывается в одну колонку» для русскоязычной аудитории.
+- Demo page: "download CSV naively" and "download via frontstash" buttons with instructions to open both files in Excel. A visible difference beats any text.
+- An article on CSV injection with a (safe) attack example and how the package closes it: such articles spread well among security people and team leads.
+- A Habr article «Почему ваш CSV открывается в одну колонку» ("Why your CSV opens as a single column") for the Russian-speaking audience.
 
-### Метрики
+### Metrics
 
-Загрузки, доля issues про конкретные браузеры (цель: стабильный ноль открытых багов по WebKit), обращения про XLSX как сигнал приоритета для `frontstash/xlsx`.
+Downloads, the share of issues about specific browsers (goal: a steady zero of open WebKit bugs), requests for XLSX as a priority signal for `frontstash/xlsx`.
