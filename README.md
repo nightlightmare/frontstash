@@ -6,13 +6,36 @@
 [![license](https://img.shields.io/npm/l/frontstash)](./LICENSE)
 ![zero deps](https://img.shields.io/badge/dependencies-0-brightgreen)
 
-**Store it, export it, download it.** CSV that opens correctly in Excel in any locale, and one-line file downloads that clean up after themselves. Zero dependencies, SSR-safe, tree-shakable.
+**Store it, export it, download it.** Typed browser storage that never crashes your app, CSV that opens correctly in Excel in any locale, and one-line file downloads that clean up after themselves. Zero dependencies, SSR-safe, tree-shakable.
 
 ```sh
 npm i frontstash
 ```
 
-> **v0.1 ships `frontstash/csv` and `frontstash/download`.** Typed storage with TTL and migrations (`frontstash/storage`) is planned for v0.2–v0.3.
+> **v0.2 ships `frontstash/storage` (without migrations), `frontstash/csv` and `frontstash/download`.** Migrations, `subscribe` with cross-tab sync and `Date`/`Map`/`Set`/`BigInt` serialization are planned for v0.3.
+
+## Typed storage with TTL and safe fallbacks
+
+```ts
+import { createStore } from 'frontstash/storage'
+
+type Schema = {
+  theme: 'light' | 'dark'
+  draft: { title: string; body: string }
+  recent: string[]
+}
+
+const store = createStore<Schema>({ namespace: 'myapp' })
+
+store.set('draft', { title: 'Hi', body: '…' }, { ttl: '7d' })
+store.get('theme', 'light') // typed: 'light' | 'dark'
+store.update('recent', (list = []) => [...list, 'item'].slice(-10))
+```
+
+- Never crashes your app: private mode, sandboxed iframes and corrupted data fall back gracefully, and a full quota frees expired entries first
+- TTL per key: `30s`, `15m`, `2h`, `7d` or milliseconds
+- Namespaced: `clear()` only touches your own keys
+- Works during SSR (falls back to memory)
 
 ## CSV that Excel actually understands
 
@@ -51,9 +74,46 @@ Object URLs are revoked at the right moment (not too early for Safari, never lea
 
 | Import                | Functions                                                                        |
 | --------------------- | -------------------------------------------------------------------------------- |
+| `frontstash/storage`  | `createStore`, `isStorageAvailable`                                              |
 | `frontstash/csv`      | `toCSV`, `toCSVStream`, `escapeCsvCell`                                          |
 | `frontstash/download` | `downloadFile`, `downloadJSON`, `downloadCSV`, `downloadURL`, `sanitizeFilename` |
 | `frontstash`          | everything above, plus `StashError`                                              |
+
+### `frontstash/storage`
+
+```ts
+createStore<S extends Record<string, unknown>>(opts: StoreOptions<S>): Store<S>
+isStorageAvailable(kind: 'local' | 'session'): boolean
+```
+
+| Option            | Default           | Meaning                                                                                 |
+| ----------------- | ----------------- | --------------------------------------------------------------------------------------- |
+| `namespace`       | required          | key prefix: `theme` is stored as `myapp:theme`; non-empty, no `:`                       |
+| `backend`         | `'local'`         | `'local'`, `'session'`, `'memory'` or any `StorageLike`                                 |
+| `fallback`        | `'memory'`        | used when `'local'`/`'session'` is unavailable; `'none'` drops writes                   |
+| `onQuotaExceeded` | `'evict-expired'` | `'evict-expired'`, `'evict-lru'` (expired first, then least recently used) or `'throw'` |
+| `onError`         | none              | receives a `StashError` with code `corrupt`, `quota` or `unavailable`                   |
+| `serialize`       | `JSON.stringify`  | turns the stored envelope into a string                                                 |
+| `deserialize`     | `JSON.parse`      | turns a stored string back into the envelope                                            |
+
+```ts
+store.get(key) // value, or undefined when missing, expired or corrupt
+store.get(key, fallback) // value, or the fallback
+store.set(key, value, { ttl }) // false when it could not be stored; ttl: ms or '30s' | '15m' | '2h' | '7d'
+store.update(key, (prev) => next, { ttl }) // keeps the remaining TTL unless a new one is given
+store.remove(key)
+store.has(key)
+store.keys() // live keys of this namespace
+store.clear() // removes every key of this namespace, nothing else
+store.purgeExpired() // removes expired entries, returns how many
+store.backend // 'local' | 'session' | 'memory' | 'custom': the storage actually in use
+```
+
+- **Nothing runs at import or creation.** The backend is picked on the first call, so stores can be created at module level in SSR code; on the server they work in memory.
+- **Availability** is checked with a test write (the object alone proves nothing in old Safari private mode) and cached. Unavailable storage triggers `onError(unavailable)` once and falls back to a private in-memory store.
+- **Stored format:** `{"v":1,"e":1735689600000,"d":<value>}` (`e` only with a TTL). `set(key, undefined)` removes the key.
+- **Corrupt data** (invalid JSON, a value without the envelope) triggers `onError(corrupt)` and reads as missing; it stays in place until overwritten.
+- **Full quota** (`QuotaExceededError`, `code 22`, `NS_ERROR_DOM_QUOTA_REACHED`): expired entries of the namespace are evicted and the write is retried; with `'evict-lru'` the least recently used entries go next. If it still does not fit, `onError(quota)` fires and `set` returns `false`. Only `'throw'` makes `set` throw.
 
 ### `frontstash/csv`
 
@@ -95,6 +155,7 @@ sanitizeFilename(name: string, opts?: { replacement?: string; maxLength?: number
 
 | Import                                        | min+gzip |
 | --------------------------------------------- | -------- |
+| `frontstash/storage`                          | < 2 kB   |
 | `frontstash/csv`                              | < 1.2 kB |
 | `frontstash/download` (without `downloadCSV`) | < 0.6 kB |
 
