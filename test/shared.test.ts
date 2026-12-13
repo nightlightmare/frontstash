@@ -56,4 +56,22 @@ describe('env (plain Node, no DOM)', () => {
       warn.mockRestore()
     }
   })
+
+  it('still warns when reading process.env throws (Deno without --allow-env)', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const env = Object.getOwnPropertyDescriptor(process, 'env')!
+    Object.defineProperty(process, 'env', {
+      configurable: true,
+      get() {
+        throw new Error('NotCapable: Requires env access')
+      },
+    })
+    try {
+      expect(() => devWarn('hello')).not.toThrow()
+      expect(warn).toHaveBeenCalledWith('[frontstash] hello')
+    } finally {
+      Object.defineProperty(process, 'env', env)
+      warn.mockRestore()
+    }
+  })
 })

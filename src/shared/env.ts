@@ -17,11 +17,14 @@ export function getDocument(): Document | undefined {
 }
 
 // Declared locally so `src` does not depend on Node types; bundlers replace `process.env.NODE_ENV`.
-declare const process: { env: Record<string, string | undefined> } | undefined
+declare const process: { env: Record<string, string | undefined> }
 
 /** `console.warn` with a `[frontstash]` prefix, silenced when `NODE_ENV` is `production`. */
 export function devWarn(message: string): void {
-  if (typeof process === 'undefined' || process.env.NODE_ENV !== 'production') {
-    console.warn(`[frontstash] ${message}`)
+  try {
+    if (process.env.NODE_ENV === 'production') return
+  } catch {
+    // No `process` (browsers) or env access denied (Deno without --allow-env): treat as development.
   }
+  console.warn(`[frontstash] ${message}`)
 }
