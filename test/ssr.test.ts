@@ -59,6 +59,17 @@ describe('SSR (plain Node, no DOM)', () => {
     expect(codes).toEqual(['unavailable'])
   })
 
+  it('subscribes without a window (local bus only)', async () => {
+    const { createStore } = await import('../src/storage/index')
+    const store = createStore<{ at: Date }>({ namespace: 'app', version: 2, migrate: () => ({}) })
+    const seen: unknown[] = []
+    const off = store.subscribe('at', (value, source) => seen.push(value, source))
+    store.set('at', new Date(0))
+    off()
+    store.remove('at')
+    expect(seen).toEqual([new Date(0), 'local'])
+  })
+
   it("drops writes with fallback: 'none'", async () => {
     const { createStore } = await import('../src/storage/index')
     const store = createStore<{ theme: string }>({ namespace: 'app', fallback: 'none' })

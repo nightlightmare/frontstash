@@ -26,6 +26,8 @@ const download = (m) => {
   }
 }
 
+const migrate = (old) => ({ n: old.n + 1 })
+
 const storage = (m) => {
   // No window here: storage is unavailable and stores fall back to memory.
   assert.equal(m.isStorageAvailable('local'), false)
@@ -36,6 +38,27 @@ const storage = (m) => {
   assert.equal(store.backend, 'memory')
   store.clear()
   assert.equal(store.has('a'), false)
+  // v0.3: typed serializer, subscribe (local bus only, no window), migrations.
+  const at = new Date(0)
+  const seen = []
+  const off = store.subscribe('t', (value, source) => seen.push([value, source]))
+  store.set('t', { at, m: new Map([[1n, new Set([undefined])]]) })
+  off()
+  store.set('t', 1)
+  assert.deepEqual(seen, [[{ at, m: new Map([[1n, new Set([undefined])]]) }, 'local']])
+  const data = new Map([['mig:n', '{"v":1,"d":1}']])
+  const backend = {
+    getItem: (k) => data.get(k) ?? null,
+    setItem: (k, v) => void data.set(k, v),
+    removeItem: (k) => void data.delete(k),
+    key: (i) => [...data.keys()][i] ?? null,
+    get length() {
+      return data.size
+    },
+  }
+  const v2 = m.createStore({ namespace: 'mig', backend, version: 2, migrate })
+  assert.equal(v2.get('n'), 2)
+  assert.equal(data.get('mig:n'), '{"v":2,"d":2}')
 }
 
 // One check per subpath; keep in sync with `exports`.

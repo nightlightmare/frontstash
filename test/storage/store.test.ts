@@ -287,6 +287,23 @@ describe('createStore: corrupt data', () => {
 })
 
 describe('createStore: serialize / deserialize', () => {
+  it('default: Date, Map, Set, BigInt and undefined survive set → get', () => {
+    type Rich = { v: { at: Date; m: Map<string, Set<bigint>>; u: undefined } }
+    const store = createStore<Rich>({ namespace: 'app' })
+    const value = { at: new Date(NOW), m: new Map([['a', new Set([1n, 2n])]]), u: undefined }
+    expect(store.set('v', value)).toBe(true)
+    expect(store.get('v')).toStrictEqual(value)
+    expect(createStore<Rich>({ namespace: 'app' }).get('v')).toStrictEqual(value)
+  })
+
+  it('default: reads data written by v0.2 (plain JSON)', () => {
+    localStorage.setItem('app:draft', '{"v":1,"d":{"title":"a","body":"b"}}')
+    expect(createStore<Schema>({ namespace: 'app' }).get('draft')).toEqual({
+      title: 'a',
+      body: 'b',
+    })
+  })
+
   it('apply to the whole envelope', () => {
     const serialize = vi.fn<(v: unknown) => string>((v) => `#${JSON.stringify(v)}`)
     const deserialize = vi.fn<(s: string) => unknown>((s) => JSON.parse(s.slice(1)))

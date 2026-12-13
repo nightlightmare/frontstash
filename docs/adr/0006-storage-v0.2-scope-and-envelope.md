@@ -1,6 +1,7 @@
 # 6. Storage v0.2: API scope, envelope, TTL and `update`
 
-Date: 2026-12-13 · Status: accepted
+Date: 2026-12-13 · Status: accepted; envelope version and default serializer amended by
+[ADR 10](0010-storage-default-serializer.md) and [ADR 11](0011-storage-versions-and-migrations.md)
 
 ## Context
 

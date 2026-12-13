@@ -12,9 +12,9 @@
 npm i frontstash
 ```
 
-> **v0.2 ships `frontstash/storage` (without migrations), `frontstash/csv` and `frontstash/download`.** Migrations, `subscribe` with cross-tab sync and `Date`/`Map`/`Set`/`BigInt` serialization are planned for v0.3.
+> **v0.3 ships `frontstash/storage`, `frontstash/csv` and `frontstash/download`.**
 
-## Typed storage with TTL and safe fallbacks
+## Typed storage with TTL, migrations and tab sync
 
 ```ts
 import { createStore } from 'frontstash/storage'
@@ -25,15 +25,25 @@ type Schema = {
   recent: string[]
 }
 
-const store = createStore<Schema>({ namespace: 'myapp' })
+const store = createStore<Schema>({
+  namespace: 'myapp',
+  version: 2,
+  // v1 kept the list under `history`: rename it, keep everything else as is.
+  migrate: (old, from) =>
+    from === 1 && 'history' in (old as object)
+      ? { recent: (old as { history: string[] }).history }
+      : (old as Partial<Schema>),
+})
 
 store.set('draft', { title: 'Hi', body: '…' }, { ttl: '7d' })
 store.get('theme', 'light') // typed: 'light' | 'dark'
 store.update('recent', (list = []) => [...list, 'item'].slice(-10))
+store.subscribe('theme', (t) => applyTheme(t)) // fires for this tab and other tabs
 ```
 
-- Never crashes your app: private mode, sandboxed iframes and corrupted data fall back gracefully, and a full quota frees expired entries first
+- Never crashes your app: private mode, sandboxed iframes, corrupted data and failing migrations fall back gracefully, and a full quota frees expired entries first
 - TTL per key: `30s`, `15m`, `2h`, `7d` or milliseconds
+- `Date`, `Map`, `Set`, `BigInt` and `undefined` survive the round trip
 - Namespaced: `clear()` only touches your own keys
 - Works during SSR (falls back to memory)
 
@@ -86,15 +96,17 @@ createStore<S extends Record<string, unknown>>(opts: StoreOptions<S>): Store<S>
 isStorageAvailable(kind: 'local' | 'session'): boolean
 ```
 
-| Option            | Default           | Meaning                                                                                 |
-| ----------------- | ----------------- | --------------------------------------------------------------------------------------- |
-| `namespace`       | required          | key prefix: `theme` is stored as `myapp:theme`; non-empty, no `:`                       |
-| `backend`         | `'local'`         | `'local'`, `'session'`, `'memory'` or any `StorageLike`                                 |
-| `fallback`        | `'memory'`        | used when `'local'`/`'session'` is unavailable; `'none'` drops writes                   |
-| `onQuotaExceeded` | `'evict-expired'` | `'evict-expired'`, `'evict-lru'` (expired first, then least recently used) or `'throw'` |
-| `onError`         | none              | receives a `StashError` with code `corrupt`, `quota` or `unavailable`                   |
-| `serialize`       | `JSON.stringify`  | turns the stored envelope into a string                                                 |
-| `deserialize`     | `JSON.parse`      | turns a stored string back into the envelope                                            |
+| Option            | Default           | Meaning                                                                                                |
+| ----------------- | ----------------- | ------------------------------------------------------------------------------------------------------ |
+| `namespace`       | required          | key prefix: `theme` is stored as `myapp:theme`; non-empty, no `:`                                      |
+| `backend`         | `'local'`         | `'local'`, `'session'`, `'memory'` or any `StorageLike`                                                |
+| `fallback`        | `'memory'`        | used when `'local'`/`'session'` is unavailable; `'none'` drops writes                                  |
+| `onQuotaExceeded` | `'evict-expired'` | `'evict-expired'`, `'evict-lru'` (expired first, then least recently used) or `'throw'`                |
+| `version`         | `1`               | current data format version, stored with every record                                                  |
+| `migrate`         | none              | `(old, fromVersion) => patch \| undefined`: upgrades records of an older version                       |
+| `onError`         | none              | receives a `StashError` with code `corrupt`, `quota`, `unavailable` or `migration_failed`              |
+| `serialize`       | typed JSON        | turns the stored envelope into a string; the default keeps `Date`, `Map`, `Set`, `BigInt`, `undefined` |
+| `deserialize`     | typed JSON        | turns a stored string back into the envelope                                                           |
 
 ```ts
 store.get(key) // value, or undefined when missing, expired or corrupt
@@ -106,13 +118,16 @@ store.has(key)
 store.keys() // live keys of this namespace
 store.clear() // removes every key of this namespace, nothing else
 store.purgeExpired() // removes expired entries, returns how many
+const off = store.subscribe(key, (value, source) => {}) // source: 'local' | 'other-tab'; off() unsubscribes
 store.backend // 'local' | 'session' | 'memory' | 'custom': the storage actually in use
 ```
 
 - **Nothing runs at import or creation.** The backend is picked on the first call, so stores can be created at module level in SSR code; on the server they work in memory.
 - **Availability** is checked with a test write (the object alone proves nothing in old Safari private mode) and cached. Unavailable storage triggers `onError(unavailable)` once and falls back to a private in-memory store.
-- **Stored format:** `{"v":1,"e":1735689600000,"d":<value>}` (`e` only with a TTL). `set(key, undefined)` removes the key.
-- **Corrupt data** (invalid JSON, a value without the envelope) triggers `onError(corrupt)` and reads as missing; it stays in place until overwritten.
+- **Stored format:** `{"v":1,"e":1735689600000,"d":<value>}` (`v` the version, `e` only with a TTL). Plain JSON values are stored as plain JSON; `Date`, `Map`, `Set`, `BigInt` and `undefined` become strings tagged with a leading `\0`. `set(key, undefined)` removes the key.
+- **Corrupt data** (invalid JSON, a value without the envelope, a record from a newer `version`) triggers `onError(corrupt)` and reads as missing; it stays in place until overwritten.
+- **Migrations.** When `version` goes up, each older record is passed to `migrate` once, as `{ [key]: oldValue }`, together with its version. Return the store keys to save with the new version: the same key to transform it, another key to rename it, `old` to keep it, or `undefined` to delete it. All older records of the namespace are migrated on the store's first use; ones written later by a tab on the old version are migrated when read. If `migrate` throws, `onError(migration_failed)` fires, the record reads as missing and stays in place. Without `migrate`, older records are discarded.
+- **`subscribe`** fires after every successful `set`, `update`, `remove`, `clear` and LRU eviction made by any store of this tab on the same storage (`'local'`), and on `storage` events from other tabs (`'other-tab'`; Web Storage only). The callback gets the value as `get` returns it (`undefined` once removed). Expiry and migrations do not notify. A throwing callback does not affect the write or other subscribers.
 - **Full quota** (`QuotaExceededError`, `code 22`, `NS_ERROR_DOM_QUOTA_REACHED`): expired entries of the namespace are evicted and the write is retried; with `'evict-lru'` the least recently used entries go next (last use is recorded on write and refreshed by `get` at most once a minute per key, so reads do not cause a write and a cross-tab `storage` event each time). If it still does not fit, `onError(quota)` fires and `set` returns `false`. Only `'throw'` makes `set` throw.
 
 ### `frontstash/csv`
@@ -155,7 +170,7 @@ sanitizeFilename(name: string, opts?: { replacement?: string; maxLength?: number
 
 | Import                                        | min+gzip |
 | --------------------------------------------- | -------- |
-| `frontstash/storage`                          | < 2 kB   |
+| `frontstash/storage`                          | < 2.2 kB |
 | `frontstash/csv`                              | < 1.2 kB |
 | `frontstash/download` (without `downloadCSV`) | < 0.6 kB |
 

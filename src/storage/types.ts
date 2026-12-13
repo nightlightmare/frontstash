@@ -15,7 +15,6 @@ export type Backend = 'local' | 'session' | 'memory' | StorageLike
 /** Time to live: milliseconds, or a number with a unit (`'30s'`, `'15m'`, `'2h'`, `'7d'`). */
 export type Ttl = number | `${number}${'s' | 'm' | 'h' | 'd'}`
 
-// oxlint-disable-next-line no-unused-vars -- `S` types `migrate` from v0.3; kept so `StoreOptions<S>` matches the spec
 export interface StoreOptions<S extends Record<string, unknown>> {
   /** Key prefix: values live under `"namespace:key"`. Must be non-empty and contain no `:`. */
   namespace: string
@@ -23,13 +22,25 @@ export interface StoreOptions<S extends Record<string, unknown>> {
   backend?: Backend
   /** What to use when `'local'`/`'session'` is unavailable. Defaults to `'memory'`. */
   fallback?: 'memory' | 'none'
-  /** Turns the envelope `{ v, e, d }` into a string. Defaults to `JSON.stringify`. */
+  /** The current data format version, stored in every record. Defaults to `1`. */
+  version?: number
+  /**
+   * Upgrades one record written with an older `version`. Receives the record as
+   * `{ [key]: oldValue }` and returns the store keys to save with the current version (usually
+   * the same key; another key renames it). `undefined` deletes the record. A throw is reported as
+   * `migration_failed` and the record is left alone. Without `migrate`, older records are deleted.
+   */
+  migrate?: (old: unknown, fromVersion: number) => Partial<S> | undefined
+  /**
+   * Turns the envelope `{ v, e, d }` into a string. Defaults to JSON that also keeps `Date`, `Map`,
+   * `Set`, `BigInt` and `undefined` in objects.
+   */
   serialize?: (v: unknown) => string
-  /** Turns a stored string back into the envelope. Defaults to `JSON.parse`. */
+  /** Turns a stored string back into the envelope. Defaults to the inverse of the default `serialize`. */
   deserialize?: (s: string) => unknown
   /** What `set` does when the storage is full. Defaults to `'evict-expired'`. */
   onQuotaExceeded?: 'evict-expired' | 'evict-lru' | 'throw'
-  /** Called for corrupt data, a full quota and an unavailable storage. */
+  /** Called for corrupt data, a full quota, an unavailable storage and failed migrations. */
   onError?: (err: StashError) => void
 }
 
@@ -49,6 +60,14 @@ export interface Store<S extends Record<string, unknown>> {
   clear(): void
   /** Removes the expired entries of this namespace and returns how many there were. */
   purgeExpired(): number
+  /**
+   * Calls `cb` with the new value whenever `key` changes, through any store of this tab on the same
+   * storage (`'local'`) or in another tab (`'other-tab'`, Web Storage only). Returns `unsubscribe`.
+   */
+  subscribe<K extends keyof S>(
+    key: K,
+    cb: (value: S[K] | undefined, source: 'local' | 'other-tab') => void,
+  ): () => void
   /** The storage actually in use. */
   readonly backend: 'local' | 'session' | 'memory' | 'custom'
 }
