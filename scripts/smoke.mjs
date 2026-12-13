@@ -26,6 +26,8 @@ const download = (m) => {
   }
 }
 
+const migrate = (old) => ({ n: old.n + 1 })
+
 const storage = (m) => {
   // No window here: storage is unavailable and stores fall back to memory.
   assert.equal(m.isStorageAvailable('local'), false)
@@ -54,7 +56,6 @@ const storage = (m) => {
       return data.size
     },
   }
-  const migrate = (old) => ({ n: old.n + 1 })
   const v2 = m.createStore({ namespace: 'mig', backend, version: 2, migrate })
   assert.equal(v2.get('n'), 2)
   assert.equal(data.get('mig:n'), '{"v":2,"d":2}')
