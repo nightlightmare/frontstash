@@ -1,6 +1,6 @@
 # 13. Storage size budget for v0.3: 2.2 kB
 
-Date: 2026-12-13 · Status: proposed; amends the storage budget of
+Date: 2026-12-13 · Status: accepted; amends the storage budget of
 [ADR 5](0005-package-layout-and-size-budgets.md)
 
 ## Context
