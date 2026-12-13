@@ -1,0 +1,20 @@
+import type { Column } from '../../src/csv'
+
+export interface CompatCase {
+  name: string
+  locale: string
+  delimiter: ',' | ';'
+  language: number
+}
+export interface CompatRow {
+  id: number
+  name: string
+  total: number
+  formula: string
+  note: string
+}
+export declare const CASES: CompatCase[]
+export declare const rows: CompatRow[]
+export declare const columns: Column<CompatRow>[]
+export declare const filterOptions: (c: CompatCase) => string
+export declare const checkWorkbook: (data: Uint8Array) => string[]

@@ -65,3 +65,14 @@ Terms used across frontstash code, docs and issues.
   `storage` event from another tab of the origin).
 - **Local bus**: the in-tab registry of subscriptions that notifies every store sharing the same
   storage object, since the `storage` event does not fire in the tab that wrote.
+- **Excel compatibility check**: the `excel-compat` CI job: LibreOffice headless converts the
+  fixture CSV to XLSX with **Excel-like filter options** (the locale's separator and language,
+  UTF-8, formulas evaluated) and SheetJS reads it back (ADR 14).
+- **Negative control**: a copy of the fixture without the injection guard; its `=SUM(...)` must
+  come back as a formula, proving the check can detect a missing guard.
+- **Manual compatibility checklist**: `docs/excel-checklist.md`, the pre-major-release check in
+  Excel 365 (Windows, RU and EN), Excel for Mac, Numbers and Google Sheets.
+- **SSR example**: a standalone app in `examples/` (Next.js app router, Nuxt) that installs the
+  built package and uses it during server rendering; not published (ADR 15).
+- **SSR smoke test**: `pnpm smoke:ssr <example>`: starts a built example and checks markers in its
+  server-rendered HTML.

@@ -88,3 +88,53 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium firefox webkit
       - run: pnpm test:e2e
+
+  # Excel compatibility approximation (docs/spec.md §6.4, ADR 14): LibreOffice headless converts
+  # the generated CSV to XLSX with Excel-like locale settings; SheetJS reads it back.
+  excel-compat:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libreoffice-calc
+      - run: soffice --version
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm compat:excel
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: excel-compat
+          path: |
+            excel-compat-out/*.csv
+            excel-compat-out/*.xlsx
+          if-no-files-found: ignore
+
+  # SSR smoke test in real frameworks (docs/spec.md §6.5, ADR 15). Each example is a standalone
+  # project that installs the built package from the repo root, like a consumer would.
+  ssr-examples:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        example: [nextjs, nuxt]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            examples/${{ matrix.example }}/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm install --frozen-lockfile --ignore-workspace
+        working-directory: examples/${{ matrix.example }}
+      - run: pnpm build
+        working-directory: examples/${{ matrix.example }}
+      - run: pnpm smoke:ssr examples/${{ matrix.example }}

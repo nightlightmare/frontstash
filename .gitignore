@@ -6,3 +6,9 @@ coverage/
 .env.*
 test-results/
 playwright-report/
+excel-compat-out/
+.next/
+.nuxt/
+.output/
+next-env.d.ts
+*.tsbuildinfo

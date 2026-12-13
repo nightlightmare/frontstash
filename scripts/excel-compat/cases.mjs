@@ -1,0 +1,79 @@
+// Fixture and checks for the LibreOffice Excel-compatibility job (docs/spec.md §6.4, ADR 14).
+// Pure helpers: `run.mjs` does the file and process work, unit tests cover these.
+import * as XLSX from 'xlsx'
+
+/** Excel locales to mimic: CSV locale for frontstash, LibreOffice language (Windows LCID). */
+export const CASES = [
+  { name: 'ru', locale: 'ru-RU', delimiter: ';', language: 1049 },
+  { name: 'en', locale: 'en-US', delimiter: ',', language: 1033 },
+]
+
+/** Cyrillic, numbers with decimals, negatives, a formula, a phone, quotes and line breaks. */
+export const rows = [
+  {
+    id: 1,
+    name: 'Иван Петров',
+    total: 1.5,
+    formula: '=SUM(A1:A2)',
+    note: 'Ёлка; "кавычки", запятая',
+  },
+  {
+    id: 2,
+    name: 'Мария-Анна Ёлкина',
+    total: -2.25,
+    formula: '+7 999 123-45-67',
+    note: 'строка 1\nстрока 2',
+  },
+]
+
+export const columns = [
+  { key: 'id', header: 'ID' },
+  { key: 'name', header: 'Имя' },
+  { key: 'total', header: 'Сумма' },
+  { key: 'formula', header: 'Формула' },
+  { key: 'note', header: 'Заметка' },
+]
+
+/**
+ * LibreOffice CSV import filter options that behave like Excel opening the file in `c`'s locale.
+ * Tokens: separator, text delimiter `"`, charset UTF-8 (76), start at line 1, default column
+ * formats, language, quoted fields not forced to text, detect special numbers (dates), four
+ * export-only tokens, evaluate formulas (Excel does; this is what makes injection visible).
+ */
+export const filterOptions = (c) =>
+  `CSV:${c.delimiter.charCodeAt(0)},34,76,1,,${c.language},false,true,false,false,false,-1,true`
+
+const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+
+/** Problems found in the converted workbook; empty when it matches the fixture. */
+export const checkWorkbook = (data) => {
+  // LibreOffice names the sheet after the CSV file; there is only one.
+  const wb = XLSX.read(data, { type: 'buffer' })
+  const sheet = wb.Sheets[wb.SheetNames[0]]
+  const errors = []
+  const range = XLSX.utils.decode_range(sheet['!ref'] ?? 'A1')
+  const cols = range.e.c + 1
+  if (cols !== columns.length) errors.push(`expected ${columns.length} columns, got ${cols}`)
+  const rowCount = range.e.r + 1
+  if (rowCount !== rows.length + 1) errors.push(`expected ${rows.length + 1} rows, got ${rowCount}`)
+
+  const expected = [columns.map((c) => c.header), ...rows.map((r) => columns.map((c) => r[c.key]))]
+  expected.forEach((line, r) =>
+    line.forEach((want, c) => {
+      const ref = `${letters[c]}${r + 1}`
+      const cell = sheet[ref]
+      if (cell?.f !== undefined) {
+        errors.push(`${ref}: expected text, got formula =${cell.f}`)
+      } else if (typeof want === 'number') {
+        if (cell?.t !== 'n' || cell.v !== want)
+          errors.push(`${ref}: expected number ${want}, got ${JSON.stringify(cell?.v)}`)
+      } else {
+        // A guarded cell may keep its `'` (LibreOffice) or hide it (Excel); both are text.
+        const got = cell?.t === 's' ? String(cell.v).replace(/^'(?=[=+\-@\t\r])/, '') : undefined
+        if (got !== want)
+          errors.push(`${ref}: expected ${JSON.stringify(want)}, got ${JSON.stringify(cell?.v)}`)
+      }
+    }),
+  )
+  return errors
+}
