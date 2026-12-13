@@ -54,7 +54,7 @@ interface StoreOptions<S extends Record<string, unknown>> {
   migrate?: (old: unknown, fromVersion: number) => Partial<S> | undefined;
   serialize?: (v: unknown) => string;      // по умолчанию JSON с поддержкой Date, Map, Set, BigInt
   deserialize?: (s: string) => unknown;
-  onQuotaExceeded?: 'evict-expired' | 'evict-lru' | 'throw'; // по умолчанию 'evict-expired', затем throw
+  onQuotaExceeded?: 'evict-expired' | 'evict-lru' | 'throw'; // по умолчанию 'evict-expired'; если места не хватило, set возвращает false и вызывает onError, бросает только 'throw'
   onError?: (err: StashError) => void;     // испорченные данные, квота, недоступность
 }
 
@@ -150,7 +150,7 @@ frontstash/
 - **Выбор разделителя CSV:** если десятичный разделитель локали — запятая, используется `;`. Так ведёт себя Excel, это определяется через `Intl` без таблиц локалей.
 - **Защита от CSV injection** реализована по рекомендации OWASP: префикс `'` для значений, начинающихся с опасных символов. Числа (тип `number`) не экранируются, поэтому отрицательные числа остаются числами.
 - **Скачивание:** `revokeObjectURL` вызывается через `setTimeout(…, 0)` после `click`, а для Safari с задержкой ~1 с. Элемент `<a>` добавляется в DOM, иначе Firefox не скачивает.
-- **Бюджет размера:** storage ≤ 2 КБ, csv ≤ 1,2 КБ, download ≤ 0,6 КБ min+gzip.
+- **Бюджет размера:** storage ≤ 2 КБ, csv ≤ 1,2 КБ, download ≤ 0,6 КБ min+gzip. Бюджет модуля относится к типичному импорту (например, download без `downloadCSV`, который тянет за собой CSV-writer); полный subpath и корневой entry имеют собственные лимиты в `size-limit`.
 
 ## 6. Тест-план
 

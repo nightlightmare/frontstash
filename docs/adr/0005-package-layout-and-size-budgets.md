@@ -21,3 +21,6 @@ min+gzip) but `downloadCSV` necessarily pulls in the CSV writer, and the README 
 - The 0.6 kB `download` budget applies to the download primitives without `downloadCSV`
   (`downloadFile`, `downloadJSON`, `downloadURL`, `sanitizeFilename`). The full subpath and the
   root entry get their own, looser budgets just above their measured sizes, so growth is noticed.
+
+`docs/spec.md` §5 now states this rule next to the budgets: a module budget applies to its typical
+import; the full subpath and the root entry have their own `size-limit` limits.
