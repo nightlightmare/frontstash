@@ -136,9 +136,9 @@ describe('quota: evict-lru', () => {
     store.set('b', big(40))
     vi.setSystemTime(NOW + 2)
     store.set('c', big(40))
-    vi.setSystemTime(NOW + 3)
+    vi.setSystemTime(NOW + 60_001)
     expect(store.get('a')).toBe(big(40)) // touches 'a', so 'b' is now the least recently used
-    vi.setSystemTime(NOW + 4)
+    vi.setSystemTime(NOW + 60_002)
     expect(store.set('d', big(80))).toBe(true)
     expect(store.keys()).toEqual(['a', 'c', 'd'])
   })
@@ -171,6 +171,75 @@ describe('quota: evict-lru', () => {
     store.set('fresh', big(40))
     expect(store.set('next', big(60))).toBe(true)
     expect(store.keys()).toEqual(['fresh', 'next'])
+  })
+})
+
+describe('evict-lru: access time refresh on get', () => {
+  const lruStore = (backend: MemoryStorage) =>
+    createStore<Record<string, string>>({ namespace: 'app', backend, onQuotaExceeded: 'evict-lru' })
+  const access = (backend: MemoryStorage, k: string) =>
+    (JSON.parse(backend.getItem(`app:${k}`)!) as { a?: number }).a
+
+  it('rewrites the access time at most once per 60 s per key', () => {
+    const backend = new MemoryStorage()
+    const store = lruStore(backend)
+    store.set('k', 'v')
+    const setItem = vi.spyOn(backend, 'setItem')
+
+    vi.setSystemTime(NOW + 1_000)
+    expect(store.get('k')).toBe('v')
+    vi.setSystemTime(NOW + 60_000)
+    expect(store.get('k')).toBe('v') // exactly 60 s old: not older than 60 s yet
+    expect(setItem).not.toHaveBeenCalled()
+    expect(access(backend, 'k')).toBe(NOW)
+
+    vi.setSystemTime(NOW + 60_001)
+    expect(store.get('k')).toBe('v')
+    expect(setItem).toHaveBeenCalledTimes(1)
+    expect(access(backend, 'k')).toBe(NOW + 60_001)
+
+    vi.setSystemTime(NOW + 100_000)
+    store.get('k')
+    store.get('k')
+    expect(setItem).toHaveBeenCalledTimes(1)
+
+    vi.setSystemTime(NOW + 120_002)
+    store.get('k')
+    expect(setItem).toHaveBeenCalledTimes(2)
+    expect(access(backend, 'k')).toBe(NOW + 120_002)
+  })
+
+  it('tracks each key separately', () => {
+    const backend = new MemoryStorage()
+    const store = lruStore(backend)
+    store.set('old', 'o')
+    vi.setSystemTime(NOW + 30_000)
+    store.set('new', 'n')
+    vi.setSystemTime(NOW + 61_000)
+    const setItem = vi.spyOn(backend, 'setItem')
+    store.get('old')
+    store.get('new')
+    expect(setItem).toHaveBeenCalledTimes(1)
+    expect(setItem).toHaveBeenCalledWith('app:old', expect.any(String))
+    expect(access(backend, 'new')).toBe(NOW + 30_000)
+  })
+
+  it('records a first access time for entries written without one', () => {
+    const backend = new MemoryStorage()
+    backend.setItem('app:legacy', '{"v":1,"d":"x"}')
+    const store = lruStore(backend)
+    expect(store.get('legacy')).toBe('x')
+    expect(access(backend, 'legacy')).toBe(NOW)
+  })
+
+  it('never rewrites on get with other policies', () => {
+    const backend = new MemoryStorage()
+    const store = createStore<Record<string, string>>({ namespace: 'app', backend })
+    store.set('k', 'v')
+    vi.setSystemTime(NOW + 3_600_000)
+    const setItem = vi.spyOn(backend, 'setItem')
+    store.get('k')
+    expect(setItem).not.toHaveBeenCalled()
   })
 })
 

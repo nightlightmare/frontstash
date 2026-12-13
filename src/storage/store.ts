@@ -158,7 +158,8 @@ export function createStore<S extends Record<string, unknown>>(opts: StoreOption
       const k = full(key)
       const env = read(k, true)
       if (!env) return def
-      if (lru) {
+      // Refresh the access time at most once a minute: fewer writes and cross-tab `storage` events.
+      if (lru && Date.now() - (env.a ?? 0) > 60e3) {
         try {
           use()[0]!.setItem(k, serialize(pack(env.d, env.e)))
         } catch {
