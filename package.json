@@ -1,16 +1,30 @@
 {
-  "name": "PACKAGE_NAME",
+  "name": "frontstash",
   "version": "0.0.0",
   "private": true,
-  "description": "PACKAGE_DESCRIPTION",
-  "keywords": [],
-  "homepage": "https://github.com/nightlightmare/PACKAGE_NAME#readme",
-  "bugs": "https://github.com/nightlightmare/PACKAGE_NAME/issues",
+  "description": "Typed localStorage with TTL, migrations & safe fallbacks + Excel-friendly CSV export + file downloads. Zero deps, SSR-safe.",
+  "keywords": [
+    "blob",
+    "bom",
+    "csv",
+    "csv-injection",
+    "download",
+    "excel",
+    "export",
+    "localstorage",
+    "sessionstorage",
+    "ssr",
+    "storage",
+    "ttl",
+    "typed"
+  ],
+  "homepage": "https://github.com/nightlightmare/frontstash#readme",
+  "bugs": "https://github.com/nightlightmare/frontstash/issues",
   "license": "MIT",
   "author": "nightlightmare",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/nightlightmare/PACKAGE_NAME.git"
+    "url": "git+https://github.com/nightlightmare/frontstash.git"
   },
   "files": [
     "dist"
@@ -31,14 +45,24 @@
         "default": "./dist/index.cjs"
       }
     },
-    "./example": {
+    "./csv": {
       "import": {
-        "types": "./dist/example/index.d.ts",
-        "default": "./dist/example/index.js"
+        "types": "./dist/csv.d.ts",
+        "default": "./dist/csv.js"
       },
       "require": {
-        "types": "./dist/example/index.d.cts",
-        "default": "./dist/example/index.cjs"
+        "types": "./dist/csv.d.cts",
+        "default": "./dist/csv.cjs"
+      }
+    },
+    "./download": {
+      "import": {
+        "types": "./dist/download.d.ts",
+        "default": "./dist/download.js"
+      },
+      "require": {
+        "types": "./dist/download.d.cts",
+        "default": "./dist/download.cjs"
       }
     },
     "./package.json": "./package.json"
@@ -60,16 +84,22 @@
     "size": "size-limit",
     "check:publish": "publint && attw --pack . --profile node16",
     "changeset": "changeset",
-    "release": "pnpm build && changeset publish"
+    "release": "pnpm build && changeset publish",
+    "test:e2e": "pnpm build && playwright test"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.5",
     "@changesets/cli": "^3.0.3",
+    "@playwright/test": "^1.66.0",
     "@size-limit/preset-small-lib": "^14.3.0",
+    "@types/node": "^26.6.12",
+    "@types/papaparse": "^5.5.2",
     "@vitest/coverage-v8": "^5.0.5",
     "fast-check": "^4.10.2",
+    "happy-dom": "^21.0.4",
     "oxfmt": "^0.74.0",
     "oxlint": "^1.89.0",
+    "papaparse": "^5.7.1",
     "publint": "^0.3.25",
     "size-limit": "^14.3.0",
     "tsdown": "^0.23.1",
@@ -78,14 +108,29 @@
   },
   "size-limit": [
     {
-      "name": ".",
-      "path": "dist/index.js",
-      "limit": "1 kB"
+      "name": "frontstash/csv",
+      "path": "dist/csv.js",
+      "limit": "1.2 kB",
+      "gzip": true
     },
     {
-      "name": "./example",
-      "path": "dist/example/index.js",
-      "limit": "1 kB"
+      "name": "frontstash/download (without downloadCSV)",
+      "path": "dist/download.js",
+      "import": "{ downloadFile, downloadJSON, downloadURL, sanitizeFilename }",
+      "limit": "0.6 kB",
+      "gzip": true
+    },
+    {
+      "name": "frontstash/download",
+      "path": "dist/download.js",
+      "limit": "1.4 kB",
+      "gzip": true
+    },
+    {
+      "name": "frontstash",
+      "path": "dist/index.js",
+      "limit": "1.7 kB",
+      "gzip": true
     }
   ],
   "engines": {
