@@ -45,6 +45,16 @@
         "default": "./dist/index.cjs"
       }
     },
+    "./storage": {
+      "import": {
+        "types": "./dist/storage.d.ts",
+        "default": "./dist/storage.js"
+      },
+      "require": {
+        "types": "./dist/storage.d.cts",
+        "default": "./dist/storage.cjs"
+      }
+    },
     "./csv": {
       "import": {
         "types": "./dist/csv.d.ts",
@@ -108,6 +118,12 @@
   },
   "size-limit": [
     {
+      "name": "frontstash/storage",
+      "path": "dist/storage.js",
+      "limit": "2 kB",
+      "gzip": true
+    },
+    {
       "name": "frontstash/csv",
       "path": "dist/csv.js",
       "limit": "1.2 kB",
@@ -129,7 +145,7 @@
     {
       "name": "frontstash",
       "path": "dist/index.js",
-      "limit": "1.7 kB",
+      "limit": "3.1 kB",
       "gzip": true
     }
   ],

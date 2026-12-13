@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const modules = {
   '.': () => import('../src/index'),
+  './storage': () => import('../src/storage/index'),
   './csv': () => import('../src/csv/index'),
   './download': () => import('../src/download/index'),
 }
@@ -40,6 +41,30 @@ describe('SSR (plain Node, no DOM)', () => {
     expect(warn).toHaveBeenCalledTimes(4)
     expect(warn).toHaveBeenCalledWith('[frontstash] download skipped: no DOM')
     expect(createObjectURL).not.toHaveBeenCalled()
+  })
+
+  it('runs createStore in memory and reports storage as unavailable', async () => {
+    const { createStore, isStorageAvailable } = await import('../src/storage/index')
+    expect(isStorageAvailable('local')).toBe(false)
+    expect(isStorageAvailable('session')).toBe(false)
+    const codes: string[] = []
+    const store = createStore<{ theme: string }>({
+      namespace: 'app',
+      onError: (e) => codes.push(e.code),
+    })
+    expect(store.set('theme', 'dark', { ttl: '1h' })).toBe(true)
+    expect(store.get('theme')).toBe('dark')
+    expect(store.keys()).toEqual(['theme'])
+    expect(store.backend).toBe('memory')
+    expect(codes).toEqual(['unavailable'])
+  })
+
+  it("drops writes with fallback: 'none'", async () => {
+    const { createStore } = await import('../src/storage/index')
+    const store = createStore<{ theme: string }>({ namespace: 'app', fallback: 'none' })
+    expect(store.set('theme', 'dark')).toBe(false)
+    expect(store.get('theme', 'light')).toBe('light')
+    expect(store.backend).toBe('local')
   })
 
   it('stays silent in production', async () => {

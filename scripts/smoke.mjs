@@ -26,13 +26,27 @@ const download = (m) => {
   }
 }
 
+const storage = (m) => {
+  // No window here: storage is unavailable and stores fall back to memory.
+  assert.equal(m.isStorageAvailable('local'), false)
+  const store = m.createStore({ namespace: 'smoke' })
+  assert.equal(store.set('a', { b: [1] }, { ttl: '1h' }), true)
+  assert.deepEqual(store.get('a'), { b: [1] })
+  assert.deepEqual(store.keys(), ['a'])
+  assert.equal(store.backend, 'memory')
+  store.clear()
+  assert.equal(store.has('a'), false)
+}
+
 // One check per subpath; keep in sync with `exports`.
 const checks = {
   '.': (m) => {
     csv(m)
     download(m)
+    storage(m)
     assert.equal(new m.StashError('quota', 'full').code, 'quota')
   },
+  './storage': storage,
   './csv': csv,
   './download': download,
 }
