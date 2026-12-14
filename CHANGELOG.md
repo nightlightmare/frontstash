@@ -1,5 +1,44 @@
 # frontstash
 
+## 0.2.0
+
+### Minor Changes
+
+- 8170206: CSV: new `parseCSV(input, opts?)` in `frontstash/csv` (and the root) for importing files from
+  Excel and 1C. It takes a string or bytes (`await file.arrayBuffer()`), detects the encoding (BOM,
+  UTF-8, then `windows-1251` or `windows-1252`) and the delimiter (`;` `,` tab `|`), parses leniently
+  like Excel and returns `{ rows, headers, delimiter, encoding }`. Rows are objects keyed by the
+  header line, or `string[][]` with `header: false`. Explicit `delimiter` and any `TextDecoder`
+  `encoding` label are accepted. About 0.9 kB min+gzip when imported alone.
+- e723529: CSV typed columns: `Column.type` (`'number'`, `'date'`, `'datetime'`) with the new `dateFormat` (`'iso'` or `'locale'`) and `timeZone` options in `toCSV`, `toCSVStream` and `downloadCSV`. Numeric strings in `'number'` columns become real numbers with the locale's decimal separator; dates become `YYYY-MM-DD[ HH:mm:ss]` wall time that Excel and LibreOffice read as dates. Untyped `Date` cells are unchanged.
+- 5af35bd: Download: `toZip(files, opts?)` and `downloadZip(files, filename, opts?)`, dependency-free ZIP
+  archives. Entries are `{ name, data, lastModified? }` or `File`s; names are UTF-8, split into
+  folders on `/` and `\`, cleaned of `.`/`..` segments and sanitized, and repeated paths get ` (2)`.
+  Each entry is deflated through `CompressionStream` when that makes it smaller, else stored.
+  `opts.signal` aborts with `signal.reason` and no download; more than 65 535 entries or 4 GiB
+  rejects with a `RangeError`. `toZip` works in any runtime; `downloadZip` is a no-op on the server.
+  Exported from `frontstash/download` and the root.
+- 700b22b: Storage: `createAsyncStore()`, the `createStore` API over IndexedDB with Promises. Values are kept as
+  structured clones, so `Blob`, `File`, `ArrayBuffer`, `Date`, `Map`, `Set` and `BigInt` are stored
+  natively; TTL, versions and migrations, schemas (async validators too), quota policies and
+  namespaces work as in `createStore`. `update` is atomic across tabs (Web Locks), `subscribe` hears
+  other tabs through `BroadcastChannel`, and an unavailable IndexedDB (server, private modes, blocked
+  opens) falls back to memory with `onError('unavailable')`. Exported from `frontstash/storage` and
+  the root.
+- a8c0315: Storage: `cookieStorage()`, a `StorageLike` over cookies for data the server needs during SSR. Use
+  it as a store backend in the browser (`createStore({ namespace, backend: cookieStorage() })`) and
+  read the same typed values on the server from the request's `Cookie` header
+  (`cookieStorage({ cookie })`, a read-only snapshot). A cookie the browser drops for being too large
+  makes `set` return `false` with `onError('quota')`. Exported from `frontstash/storage` and the root.
+- 8ee858a: Storage: validate values on read with any Standard Schema library through the new `schema` option
+  of `createStore` (`schema: { theme: z.enum(['light', 'dark']) }`). Invalid data is reported as
+  `corrupt` with the issues as `cause` and reads as missing; the schema's output is returned but never
+  written back; writes are not validated. The store type is inferred from `schema` when no type
+  argument is given. The `StandardSchemaV1` type is exported from `frontstash/storage` and the root.
+  
+  `StashError.message` is now just the key or storage name (it no longer repeats the code); branch on
+  `code` as before.
+
 ## 0.1.0
 
 ### Minor Changes
