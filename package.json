@@ -93,7 +93,6 @@
     "size": "size-limit",
     "check:publish": "publint && attw --pack . --profile node16",
     "changeset": "changeset",
-    "release": "pnpm build && changeset publish",
     "test:e2e": "pnpm build && playwright test",
     "compat:excel": "pnpm build && node scripts/excel-compat/run.mjs",
     "smoke:ssr": "node examples/smoke-ssr.mjs"
