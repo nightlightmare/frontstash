@@ -23,7 +23,8 @@ clamping, or no name normalization (path traversal in archives).
 
 - The `frontstash/download { downloadZip, toZip }` `size-limit` is **1.55 kB** min+gzip.
 - The full `frontstash/download` subpath is raised to **2.6 kB** and the root entry to
-  **5.15 kB** (measured 2.54 kB and 5.09 kB, plus margin).
+  **5.15 kB** (measured 2.54 kB and 5.09 kB, plus margin). Merged on top of `createAsyncStore`
+  (ADR 17, root 6.75 kB) the root measures 7.52 kB, so its limit is **7.6 kB**.
 - The download primitives keep their 0.6 kB budget: the ZIP code tree-shakes away from them.
 
 ## Alternatives considered
