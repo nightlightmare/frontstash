@@ -19,7 +19,7 @@ behaviour.
 ## Decision
 
 - The `frontstash/storage` `size-limit` is **2.2 kB** min+gzip; the root entry **3.5 kB** (raised to
-  3.6 kB by ADR 16, 3.85 kB by ADR 21 and 4.25 kB by ADR 19 for `cookieStorage`).
+  3.6 kB by ADR 16, 3.85 kB by ADR 21 and 4.25 kB by ADR 19 for `cookieStorage`, 6.75 kB by ADR 17 for `createAsyncStore`, 7.6 kB by ADR 25 for ZIP).
 - The 2 kB of §5 is kept as a target: features that would push storage further must come with
   savings or a split into a separate subpath.
 

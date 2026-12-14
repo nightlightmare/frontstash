@@ -17,7 +17,8 @@
     "ssr",
     "storage",
     "ttl",
-    "typed"
+    "typed",
+    "zip"
   ],
   "homepage": "https://github.com/nightlightmare/frontstash#readme",
   "bugs": "https://github.com/nightlightmare/frontstash/issues",
@@ -176,15 +177,22 @@
       "gzip": true
     },
     {
+      "name": "frontstash/download { downloadZip, toZip }",
+      "path": "dist/download.js",
+      "import": "{ downloadZip, toZip }",
+      "limit": "1.55 kB",
+      "gzip": true
+    },
+    {
       "name": "frontstash/download",
       "path": "dist/download.js",
-      "limit": "1.7 kB",
+      "limit": "2.6 kB",
       "gzip": true
     },
     {
       "name": "frontstash",
       "path": "dist/index.js",
-      "limit": "6.75 kB",
+      "limit": "7.6 kB",
       "gzip": true
     }
   ],

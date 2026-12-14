@@ -14,7 +14,11 @@ export {
   downloadFile,
   downloadJSON,
   downloadURL,
+  downloadZip,
   sanitizeFilename,
+  toZip,
+  type ZipEntry,
+  type ZipOptions,
 } from './download/index'
 export { StashError, type StashErrorCode } from './shared/errors'
 export {
