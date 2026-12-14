@@ -12,6 +12,38 @@ const csv = (m) => {
   assert.equal(m.toCSV([{ a: '=1', b: 2 }], { locale: 'en-US' }), "﻿a,b\r\n'=1,2")
   assert.equal(m.escapeCsvCell('a,b', { delimiter: ',' }), '"a,b"')
   assert.equal(typeof m.toCSVStream, 'function')
+  // A windows-1251 file from 1C: "Имя;Сумма\r\nЁжик;1,5" (needs a full-ICU TextDecoder).
+  const cp1251 = Uint8Array.of(
+    0xc8,
+    0xec,
+    0xff,
+    0x3b,
+    0xd1,
+    0xf3,
+    0xec,
+    0xec,
+    0xe0,
+    0x0d,
+    0x0a,
+    0xa8,
+    0xe6,
+    0xe8,
+    0xea,
+    0x3b,
+    0x31,
+    0x2c,
+    0x35,
+  )
+  assert.deepEqual(m.parseCSV(cp1251), {
+    rows: [{ Имя: 'Ёжик', Сумма: '1,5' }],
+    headers: ['Имя', 'Сумма'],
+    delimiter: ';',
+    encoding: 'windows-1251',
+  })
+  assert.deepEqual(m.parseCSV('a,b\n1,2', { header: false }).rows, [
+    ['a', 'b'],
+    ['1', '2'],
+  ])
 }
 const download = (m) => {
   assert.equal(m.sanitizeFilename('CON.txt'), '_CON.txt')

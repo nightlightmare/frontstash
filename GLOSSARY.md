@@ -20,6 +20,13 @@ Terms used across frontstash code, docs and issues.
   needs it to read the file as UTF-8.
 - **Auto delimiter**: `delimiter: 'auto'`: `;` when the locale's decimal separator is a comma
   (ru, de, fr…), `,` otherwise. Mirrors what Excel expects for that locale.
+- **Delimiter detection**: `parseCSV`'s `delimiter: 'auto'` (not the writer's locale-based
+  **auto delimiter**): of `;` `,` tab `|`, the one with the same non-zero count outside quotes on
+  the most of the first 10 records (≤ 64 KiB); ties → higher count → that order; none → `,`.
+- **Encoding detection**: `parseCSV`'s `encoding: 'auto'` for byte input: BOM → strict UTF-8 →
+  `windows-1251` when bytes `0xC0–0xFF` are ≥ 30% of letter bytes → else `windows-1252`.
+- **Lenient parsing**: `parseCSV` reads malformed CSV the way Excel does (stray quotes are text,
+  an unterminated quote runs to the end) and never throws on content.
 - **Revoke delay**: the ~1 s wait between clicking a download link and calling
   `URL.revokeObjectURL`; revoking sooner cancels downloads in Safari.
 - **StashError**: the single error type frontstash reports, with a `code`

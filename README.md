@@ -104,6 +104,23 @@ Tested in CI by converting the output to XLSX with LibreOffice in Russian and En
 
 **`frontstash/csv` also works in Node** (and Bun, Deno): generate CSV on the server with the same Excel-friendly defaults.
 
+## Import CSV from Excel and 1C
+
+```ts
+import { parseCSV } from 'frontstash/csv'
+
+input.addEventListener('change', async () => {
+  const file = input.files?.[0] // <input type="file" accept=".csv,text/csv">
+  if (!file) return
+  const { rows, headers, delimiter, encoding } = parseCSV(await file.arrayBuffer())
+  // rows: [{ Номенклатура: 'Скрепки', Цена: '45,90' }, …]; delimiter: ';'; encoding: 'windows-1251'
+})
+```
+
+Give it the file's bytes and it works out the rest. The encoding comes from the BOM (UTF-8, UTF-16LE/BE) if there is one; otherwise the bytes are tried as strict UTF-8, and if that fails they are read as `windows-1251` (Cyrillic, as saved by 1C and old Russian Excel) when bytes `0xC0–0xFF` make up at least 30% of the letters, else as `windows-1252` (Western European). Pass `encoding: 'koi8-r'` or any other `TextDecoder` label to skip detection. The delimiter is the one of `;` `,` tab `|` that occurs the same non-zero number of times on the most of the first 10 records (outside quotes), so decimal commas don't fool it; ties go to the higher count, then to `;`. Parsing is lenient like Excel: it never throws on content, keeps cells as strings (no trimming, no number conversion, a leading `'` stays) and skips empty lines.
+
+Result: `{ rows, headers, delimiter, encoding }`. With `header: false`, `rows` are `string[][]` and `headers` is `undefined`; with the default `header: true`, rows are objects keyed by the first record, missing cells are `''` and extra cells are dropped. `encoding` is `null` for string input.
+
 ## Downloads in one line
 
 ```ts
@@ -121,6 +138,8 @@ Object URLs are revoked at the right moment (not too early for Safari, never lea
 | --------------------- | -------------------------------------------------------------------------------- |
 | `frontstash/storage`  | `createStore`, `isStorageAvailable`, `cookieStorage`                             |
 | `frontstash/csv`      | `toCSV`, `toCSVStream`, `escapeCsvCell`                                          |
+| `frontstash/storage`  | `createStore`, `isStorageAvailable`                                              |
+| `frontstash/csv`      | `toCSV`, `toCSVStream`, `escapeCsvCell`, `parseCSV`                              |
 | `frontstash/download` | `downloadFile`, `downloadJSON`, `downloadCSV`, `downloadURL`, `sanitizeFilename` |
 | `frontstash`          | everything above, plus `StashError`                                              |
 
@@ -205,6 +224,19 @@ Column `type` (ignored when the column has `format`):
 Dates are written as wall time in `timeZone`; invalid dates become empty cells. `'iso'` is read as a date by Excel and LibreOffice in every locale; `'locale'` matches what users type but only in that locale.
 
 Leading zeros (`007`, ZIP codes, phone numbers) are lost when a spreadsheet opens any CSV: keeping them needs a `="007"` formula, which is exactly what the injection guard prevents. Export such data as XLSX (`frontstash/xlsx`) instead.
+
+```ts
+parseCSV(input: string | ArrayBuffer | ArrayBufferView, opts?: ParseOptions): ParseResult<Record<string, string>>
+parseCSV(input: string | ArrayBuffer | ArrayBufferView, opts: ParseOptions & { header: false }): ParseResult<string[]>
+```
+
+| Option      | Default  | Meaning                                                                             |
+| ----------- | -------- | ----------------------------------------------------------------------------------- |
+| `header`    | `true`   | the first record names the columns and rows are objects; `false` gives `string[][]` |
+| `delimiter` | `'auto'` | `','`, `';'`, `'\t'`, `'\|'`, or `'auto'` (detected, see above)                     |
+| `encoding`  | `'auto'` | byte input only: any `TextDecoder` label; an unknown label throws its `RangeError`  |
+
+Records end at `\r\n`, `\n` or a lone `\r`. A quote inside an unquoted cell is literal, text after a closing quote is appended to the cell, an unterminated quote runs to the end of input, and a duplicate header's last column wins. A leading BOM is removed, also from strings. Input other than a string or bytes throws a `TypeError`. For a `File`, pass `await file.arrayBuffer()`.
 
 ### `frontstash/download`
 
@@ -297,6 +329,9 @@ prefs().set('theme', 'dark', { ttl: '30d' })
 | `frontstash/storage` (`createStore`)          | < 2.2 kB |
 | `frontstash/storage` (`cookieStorage`)        | < 0.5 kB |
 | `frontstash/csv`                              | < 1.2 kB |
+| `frontstash/storage`                          | < 2.2 kB |
+| `frontstash/csv` (writer)                     | < 1.2 kB |
+| `frontstash/csv` (`parseCSV`)                 | < 1.0 kB |
 | `frontstash/download` (without `downloadCSV`) | < 0.6 kB |
 
 ## License

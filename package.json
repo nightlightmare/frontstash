@@ -7,6 +7,7 @@
     "bom",
     "csv",
     "csv-injection",
+    "csv-parser",
     "download",
     "excel",
     "export",
@@ -139,9 +140,23 @@
       "gzip": true
     },
     {
+      "name": "frontstash/csv (writer)",
+      "path": "dist/csv.js",
+      "import": "{ toCSV, toCSVStream, escapeCsvCell }",
+      "limit": "1.2 kB",
+      "gzip": true
+    },
+    {
+      "name": "frontstash/csv { parseCSV }",
+      "path": "dist/csv.js",
+      "import": "{ parseCSV }",
+      "limit": "1.0 kB",
+      "gzip": true
+    },
+    {
       "name": "frontstash/csv",
       "path": "dist/csv.js",
-      "limit": "1.2 kB",
+      "limit": "2.1 kB",
       "gzip": true
     },
     {
@@ -160,7 +175,7 @@
     {
       "name": "frontstash",
       "path": "dist/index.js",
-      "limit": "4.25 kB",
+      "limit": "5.05 kB",
       "gzip": true
     }
   ],
