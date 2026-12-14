@@ -75,5 +75,5 @@ Storage one, the backend kind derived from the storage object, one `run` helper 
 transaction) the async store is the sync store's logic plus the IndexedDB wrapper (~0.3 kB) plus
 locks and channels (~0.15 kB), so it cannot fall below `createStore`'s 2.16 kB without dropping
 specified behaviour. ADR 18 has about 0.3 kB left under 2.8 kB; it may need to raise the budget.
-The full `frontstash/storage` limit moves to 4.35 kB (measured 4.26 kB) and the root to 5.95 kB
-(measured 5.86 kB).
+The full `frontstash/storage` limit moves to 4.35 kB (measured 4.26 kB) and the root to 6.75 kB
+(measured 6.64 kB once merged with `cookieStorage`, typed CSV columns and `parseCSV`).
