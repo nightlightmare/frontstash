@@ -160,7 +160,7 @@ describe('createAsyncStore: compress', () => {
   })
 
   it('ignores serialize without compress: values stay structured clones', async () => {
-    const serialize = vi.fn(String)
+    const serialize = vi.fn<(v: unknown) => string>(String)
     const store = createAsyncStore<Record<string, unknown>>({ namespace: 'app', serialize })
     await store.set('d', new Date(0))
     expect(await rec('app:d')).toEqual({ v: 1, d: new Date(0) })
@@ -199,7 +199,7 @@ describe('createAsyncStore: compress', () => {
   it('decodes before migrating and encodes what migrate returns', async () => {
     const v1 = createAsyncStore<Record<string, unknown>>({ namespace: 'app', compress: true })
     await v1.set('big', big)
-    const migrate = vi.fn((old: unknown) => ({
+    const migrate = vi.fn<(old: unknown) => Record<string, unknown>>((old) => ({
       count: (old as { big: typeof big }).big.rows.length,
     }))
     const v2 = createAsyncStore<Record<string, unknown>>({

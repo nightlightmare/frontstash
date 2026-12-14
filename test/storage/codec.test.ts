@@ -61,14 +61,9 @@ describe('codec', () => {
     expect(await decode(d, c)).toStrictEqual(big)
 
     // Chrome 80–102 have CompressionStream but no 'deflate-raw'.
-    vi.stubGlobal(
-      'CompressionStream',
-      class {
-        constructor() {
-          throw new TypeError('Unsupported compression format')
-        }
-      },
-    )
+    vi.stubGlobal('CompressionStream', function CompressionStream() {
+      throw new TypeError('Unsupported compression format')
+    })
     ;[d, c] = await enc(big)
     expect(c).toBe(0)
     expect(text(d)).toBe(serialize(big))
@@ -77,7 +72,7 @@ describe('codec', () => {
   it('fails to decode a compressed record without DecompressionStream', async () => {
     const [d, c] = await codec({ compress: true })!(big)
     vi.stubGlobal('DecompressionStream', undefined)
-    await expect(decode(d, c)).rejects.toThrow()
+    await expect(decode(d, c)).rejects.toThrow(Error)
     // Uncompressed records still decode.
     const [d0, c0] = await codec({ compress: true })!('small')
     expect(await decode(d0, c0)).toBe('small')
@@ -85,15 +80,15 @@ describe('codec', () => {
 
   it('rejects unknown flags and damaged data', async () => {
     const [d] = await codec({ compress: true })!('small')
-    await expect(decode(d, 2)).rejects.toThrow()
-    await expect(decode(d, 1)).rejects.toThrow()
+    await expect(decode(d, 2)).rejects.toThrow('[frontstash] codec flags 2')
+    await expect(decode(d, 1)).rejects.toThrow(Error)
     await expect(decode(Uint8Array.of(0x7b), 0)).rejects.toThrow(SyntaxError)
-    await expect(decode('not bytes', 0)).rejects.toThrow()
+    await expect(decode('not bytes', 0)).rejects.toThrow(SyntaxError)
   })
 
   it('uses a custom serialize and deserialize', async () => {
-    const serializeFn = vi.fn((v: unknown) => `<${String(v)}>`)
-    const deserializeFn = vi.fn((s: string) => s.slice(1, -1))
+    const serializeFn = vi.fn<(v: unknown) => string>((v) => `<${String(v)}>`)
+    const deserializeFn = vi.fn<(s: string) => unknown>((s) => s.slice(1, -1))
     const enc = codec({ compress: true, serialize: serializeFn })!
     const [d, c] = await enc('hi')
     expect(serializeFn).toHaveBeenCalledWith('hi')
