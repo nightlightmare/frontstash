@@ -106,6 +106,7 @@
     "@types/node": "^26.6.12",
     "@types/papaparse": "^5.5.2",
     "@vitest/coverage-v8": "^5.0.5",
+    "fake-indexeddb": "^6.2.9",
     "fast-check": "^4.10.2",
     "happy-dom": "^21.0.4",
     "oxfmt": "^0.74.0",

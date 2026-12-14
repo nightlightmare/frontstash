@@ -80,3 +80,58 @@ export interface Store<S extends Record<string, unknown>> {
   /** The storage actually in use. */
   readonly backend: 'local' | 'session' | 'memory' | 'custom'
 }
+
+export interface AsyncStoreOptions<S extends Record<string, unknown>> extends Omit<
+  StoreOptions<S>,
+  'backend' | 'schema'
+> {
+  /**
+   * `'indexeddb'` (default) or `'memory'` (a private in-memory map). An unavailable IndexedDB uses
+   * `fallback`.
+   */
+  backend?: 'indexeddb' | 'memory'
+  /** The IndexedDB database name. Defaults to `'frontstash'`. */
+  database?: string
+  /**
+   * Per-key Standard Schema validators, as in `createStore`, except that asynchronous validators
+   * are awaited.
+   */
+  schema?: { [K in keyof S]?: StandardSchemaV1<unknown, S[K]> }
+}
+
+/**
+ * `Store` over IndexedDB: the same methods, returning Promises. Values are stored as structured
+ * clones, so `Blob`, `File`, `ArrayBuffer`, `Date`, `Map`, `Set` and `BigInt` are kept natively.
+ */
+export interface AsyncStore<S extends Record<string, unknown>> {
+  get<K extends keyof S>(key: K): Promise<S[K] | undefined>
+  get<K extends keyof S>(key: K, fallback: S[K]): Promise<S[K]>
+  /** Rejects with the `DataCloneError` for a value that cannot be cloned (a function, a symbol). */
+  set<K extends keyof S>(key: K, value: S[K], opts?: { ttl?: Ttl }): Promise<boolean>
+  /**
+   * Reads, calls the synchronous `fn` and writes under a lock, so concurrent updates of a key
+   * (in this tab and, with Web Locks, in other tabs) never lose a change.
+   */
+  update<K extends keyof S>(
+    key: K,
+    fn: (prev: S[K] | undefined) => S[K],
+    opts?: { ttl?: Ttl },
+  ): Promise<boolean>
+  remove(key: keyof S): Promise<void>
+  has(key: keyof S): Promise<boolean>
+  keys(): Promise<(keyof S)[]>
+  /** Removes every key of this namespace and nothing else. */
+  clear(): Promise<void>
+  /** Removes the expired entries of this namespace and resolves with how many there were. */
+  purgeExpired(): Promise<number>
+  /**
+   * Calls `cb` with the new value whenever `key` changes, through any store of this tab on the same
+   * database (`'local'`) or in another tab (`'other-tab'`, IndexedDB only). Returns `unsubscribe`.
+   */
+  subscribe<K extends keyof S>(
+    key: K,
+    cb: (value: S[K] | undefined, source: 'local' | 'other-tab') => void,
+  ): () => void
+  /** The storage actually in use; a Promise because the database opens lazily. */
+  readonly backend: Promise<'indexeddb' | 'memory'>
+}
