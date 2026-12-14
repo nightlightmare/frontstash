@@ -1,0 +1,147 @@
+// The async store codec on its own (docs/spec.md §4.1 "Codecs", ADR 18).
+import * as fc from 'fast-check'
+import { inflateRawSync } from 'node:zlib'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { codec, decode } from '../../src/storage/codec'
+import { serialize } from '../../src/shared/serialize'
+
+afterEach(() => vi.unstubAllGlobals())
+
+const text = (b: Uint8Array): string => new TextDecoder().decode(b)
+const big = { list: Array.from({ length: 200 }, (_, i) => ({ id: i, name: 'item' })) }
+
+describe('codec', () => {
+  it('is off without compress', () => {
+    expect(codec({})).toBeUndefined()
+    expect(codec({ compress: false })).toBeUndefined()
+  })
+
+  it('stores small values as uncompressed UTF-8 typed JSON with the flag clear', async () => {
+    const enc = codec({ compress: true })!
+    const value = { at: new Date(0), n: 1n, s: 'Привет' }
+    const [d, c] = await enc(value)
+    expect(c).toBe(0)
+    expect(d).toBeInstanceOf(Uint8Array)
+    expect(text(d)).toBe(serialize(value))
+    expect(await decode(d, c)).toStrictEqual(value)
+  })
+
+  it('compresses with deflate-raw from 1024 bytes by default', async () => {
+    const enc = codec({ compress: true })!
+    const exact = 'x'.repeat(1022) // `"x…x"`: 1024 bytes of JSON
+    const [d, c] = await enc(exact)
+    expect(c).toBe(1)
+    expect(d.length).toBeLessThan(100)
+    expect(inflateRawSync(d).toString()).toBe(JSON.stringify(exact))
+    expect(await decode(d, c)).toBe(exact)
+    expect((await enc('x'.repeat(1021)))[1]).toBe(0)
+  })
+
+  it('takes minSize in UTF-8 bytes, not characters', async () => {
+    const enc = codec({ compress: { minSize: 10 } })!
+    // 4 Cyrillic letters: 6 characters of JSON, 10 bytes of UTF-8.
+    expect((await enc('ЖЖЖЖ'))[1]).toBe(1)
+    expect((await enc('ЖЖЖ'))[1]).toBe(0)
+    expect((await codec({ compress: {} })!('x'.repeat(1022)))[1]).toBe(1)
+    expect((await codec({ compress: { minSize: 0 } })!(''))[1]).toBe(1)
+  })
+
+  it('compresses large values well', async () => {
+    const [d, c] = await codec({ compress: true })!(big)
+    expect(c).toBe(1)
+    expect(d.length * 10).toBeLessThan(serialize(big).length)
+    expect(await decode(d, c)).toStrictEqual(big)
+  })
+
+  it('writes uncompressed without CompressionStream or deflate-raw support', async () => {
+    const enc = codec({ compress: { minSize: 0 } })!
+    vi.stubGlobal('CompressionStream', undefined)
+    let [d, c] = await enc(big)
+    expect(c).toBe(0)
+    expect(await decode(d, c)).toStrictEqual(big)
+
+    // Chrome 80–102 have CompressionStream but no 'deflate-raw'.
+    vi.stubGlobal(
+      'CompressionStream',
+      class {
+        constructor() {
+          throw new TypeError('Unsupported compression format')
+        }
+      },
+    )
+    ;[d, c] = await enc(big)
+    expect(c).toBe(0)
+    expect(text(d)).toBe(serialize(big))
+  })
+
+  it('fails to decode a compressed record without DecompressionStream', async () => {
+    const [d, c] = await codec({ compress: true })!(big)
+    vi.stubGlobal('DecompressionStream', undefined)
+    await expect(decode(d, c)).rejects.toThrow()
+    // Uncompressed records still decode.
+    const [d0, c0] = await codec({ compress: true })!('small')
+    expect(await decode(d0, c0)).toBe('small')
+  })
+
+  it('rejects unknown flags and damaged data', async () => {
+    const [d] = await codec({ compress: true })!('small')
+    await expect(decode(d, 2)).rejects.toThrow()
+    await expect(decode(d, 1)).rejects.toThrow()
+    await expect(decode(Uint8Array.of(0x7b), 0)).rejects.toThrow(SyntaxError)
+    await expect(decode('not bytes', 0)).rejects.toThrow()
+  })
+
+  it('uses a custom serialize and deserialize', async () => {
+    const serializeFn = vi.fn((v: unknown) => `<${String(v)}>`)
+    const deserializeFn = vi.fn((s: string) => s.slice(1, -1))
+    const enc = codec({ compress: true, serialize: serializeFn })!
+    const [d, c] = await enc('hi')
+    expect(serializeFn).toHaveBeenCalledWith('hi')
+    expect(text(d)).toBe('<hi>')
+    expect(await decode(d, c, deserializeFn)).toBe('hi')
+    expect(deserializeFn).toHaveBeenCalledWith('<hi>')
+  })
+
+  it.each([
+    ['Blob', new Blob(['x'])],
+    ['ArrayBuffer', new ArrayBuffer(1)],
+    ['Uint8Array', new Uint8Array(1)],
+    ['DataView', new DataView(new ArrayBuffer(1))],
+  ])('rejects a top-level %s with a TypeError', async (_, value) => {
+    await expect(codec({ compress: true })!(value)).rejects.toThrow(TypeError)
+  })
+})
+
+// Values the default serializer keeps (ADR 10): JSON plus Date, Map, Set, BigInt and undefined
+// inside objects. NaN, ±Infinity and -0 are not JSON numbers.
+const { value } = fc.letrec((tie) => ({
+  value: fc.oneof({ depthSize: 'small', withCrossShrink: true }, tie('leaf'), tie('node')),
+  node: fc.oneof(
+    fc.array(fc.oneof(tie('value'), fc.constant(undefined))),
+    fc.dictionary(fc.string(), fc.oneof(tie('value'), fc.constant(undefined)), {
+      noNullPrototype: true,
+    }),
+    fc.array(fc.tuple(tie('value'), tie('value'))).map((e) => new Map(e)),
+    fc.array(tie('value')).map((v) => new Set(v)),
+  ),
+  leaf: fc.oneof(
+    fc.string({ unit: 'binary' }),
+    fc.double({ noNaN: true, noDefaultInfinity: true }).map((n) => n || 0),
+    fc.boolean(),
+    fc.constant(null),
+    fc.bigInt(),
+    fc.date(),
+  ),
+}))
+
+describe('codec properties', () => {
+  it('encode → decode is the identity, compressed or not', async () => {
+    await fc.assert(
+      fc.asyncProperty(value, fc.nat(64), async (v, minSize) => {
+        const [d, c] = await codec({ compress: { minSize } })!(v)
+        expect(await decode(d, c)).toStrictEqual(v)
+      }),
+      { numRuns: 300 },
+    )
+  })
+})

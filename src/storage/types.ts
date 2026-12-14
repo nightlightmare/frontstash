@@ -83,7 +83,7 @@ export interface Store<S extends Record<string, unknown>> {
 
 export interface AsyncStoreOptions<S extends Record<string, unknown>> extends Omit<
   StoreOptions<S>,
-  'backend' | 'schema'
+  'backend' | 'schema' | 'serialize' | 'deserialize'
 > {
   /**
    * `'indexeddb'` (default) or `'memory'` (a private in-memory map). An unavailable IndexedDB uses
@@ -97,6 +97,21 @@ export interface AsyncStoreOptions<S extends Record<string, unknown>> extends Om
    * are awaited.
    */
   schema?: { [K in keyof S]?: StandardSchemaV1<unknown, S[K]> }
+  /**
+   * Compresses values with `deflate-raw` (`CompressionStream`) when their serialized form is at
+   * least `minSize` UTF-8 bytes (`true`: 1024). Values are then stored as bytes made by
+   * `serialize`, so `Blob`, `ArrayBuffer` and typed arrays are not supported (a top-level one
+   * rejects `set` with a `TypeError`). Without `CompressionStream` values are stored uncompressed.
+   * Records are decoded by their own flags, so turning this on or off keeps old records readable.
+   */
+  compress?: boolean | { minSize?: number }
+  /**
+   * Turns a value into a string before compression. Only used with `compress`. Defaults to JSON
+   * that also keeps `Date`, `Map`, `Set`, `BigInt` and `undefined` in objects.
+   */
+  serialize?: (v: unknown) => string
+  /** Turns a string made by `serialize` back into the value. Defaults to the inverse of the default `serialize`. */
+  deserialize?: (s: string) => unknown
 }
 
 /**
