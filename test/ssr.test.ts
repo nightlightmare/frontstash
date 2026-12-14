@@ -52,6 +52,23 @@ describe('SSR (plain Node, no DOM)', () => {
     expect(createObjectURL).not.toHaveBeenCalled()
   })
 
+  it('builds a ZIP with toZip and makes downloadZip a no-op', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const createObjectURL = vi.spyOn(URL, 'createObjectURL')
+    const { downloadZip, toZip } = await import('../src/download/index')
+    const zip = await toZip([{ name: 'a.txt', data: 'a'.repeat(100) }])
+    expect(zip.type).toBe('application/zip')
+    expect(new Uint8Array(await zip.slice(0, 4).arrayBuffer())).toEqual(
+      new Uint8Array([0x50, 0x4b, 3, 4]),
+    )
+    const stream = vi.fn<() => Iterator<never>>()
+    const files = { [Symbol.iterator]: stream }
+    await expect(downloadZip(files, 'a.zip')).resolves.toBeUndefined()
+    expect(stream).not.toHaveBeenCalled()
+    expect(warn).toHaveBeenCalledWith('[frontstash] download skipped: no DOM')
+    expect(createObjectURL).not.toHaveBeenCalled()
+  })
+
   it('runs createStore in memory and reports storage as unavailable', async () => {
     const { createStore, isStorageAvailable } = await import('../src/storage/index')
     expect(isStorageAvailable('local')).toBe(false)

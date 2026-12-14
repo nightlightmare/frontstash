@@ -37,7 +37,7 @@ export async function toZip(files: Iterable<ZipEntry | File>, opts?: ZipOptions)
           .map((s) => sanitizeFilename(s))
           .join('/') || 'download'
       let name = path
-      for (let i = 1; seen.has(name); ) name = path.replace(/([^/])(\.[^./]*)?$/, `$1 (${++i})$2`)
+      for (let i = 1; seen.has(name);) name = path.replace(/([^/])(\.[^./]*)?$/, `$1 (${++i})$2`)
       seen.add(name)
       return {
         name,

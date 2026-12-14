@@ -16,7 +16,7 @@ export function crc32(bytes: Uint8Array, crc = 0): number {
   if (!table) {
     table = new Int32Array(256)
     for (let n = 0, c, k; n < 256; table[n++] = c)
-      for (c = n, k = 8; k--; ) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1
+      for (c = n, k = 8; k--;) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1
   }
   crc = ~crc
   for (const b of bytes) crc = table[(crc ^ b) & 255]! ^ (crc >>> 8)
@@ -30,7 +30,8 @@ function limit(n: number): void {
 }
 
 /** `n` bytes of `v`, little-endian (`n` > 4 pads with zeros). */
-const le = (v: number, n = 4): number[] => Array.from({ length: n }, (_, i) => (v >>> (i * 8)) & 255)
+const le = (v: number, n = 4): number[] =>
+  Array.from({ length: n }, (_, i) => (v >>> (i * 8)) & 255)
 
 /** MS-DOS date (high 16 bits) and time (low 16 bits) in local time, clamped to 1980–2107. */
 export function dosTime(ms: number): number {
@@ -40,12 +41,13 @@ export function dosTime(ms: number): number {
     ? 0x210000 // 1980-01-01 00:00:00 (also for an invalid time)
     : y > 2107
       ? 0xff9fbf7d // 2107-12-31 23:59:58
-      : ((y - 1980) << 25) |
-        ((d.getMonth() + 1) << 21) |
-        (d.getDate() << 16) |
-        (d.getHours() << 11) |
-        (d.getMinutes() << 5) |
-        (d.getSeconds() >> 1)
+      : (((y - 1980) << 25) |
+          ((d.getMonth() + 1) << 21) |
+          (d.getDate() << 16) |
+          (d.getHours() << 11) |
+          (d.getMinutes() << 5) |
+          (d.getSeconds() >> 1)) >>>
+        0
 }
 
 /**
@@ -84,9 +86,13 @@ export async function writeZip(
             out.enqueue(chunk)
           },
         }),
-        { signal },
+        { signal } as StreamPipeOptions,
       )
-      z = await (cs ? new Response(s.pipeThrough(cs)).blob() : s.pipeTo(new WritableStream()))
+      // Entries are read one at a time on purpose: one stream open at once, output in order.
+      // oxlint-disable-next-line no-await-in-loop
+      z = await (cs
+        ? new Response(s.pipeThrough(cs as TransformStream)).blob()
+        : s.pipeTo(new WritableStream()))
     } catch (e) {
       // Some engines report an errored body as a generic TypeError: prefer the abort reason.
       signal?.throwIfAborted()
@@ -124,7 +130,22 @@ export async function writeZip(
       ...parts,
       new Uint8Array(dir),
       // End of central directory: disk numbers, entry counts, directory size and offset.
-      new Uint8Array([0x50, 0x4b, 5, 6, 0, 0, 0, 0, ...count, ...count, ...le(dir.length), ...le(offset), 0, 0]),
+      new Uint8Array([
+        0x50,
+        0x4b,
+        5,
+        6,
+        0,
+        0,
+        0,
+        0,
+        ...count,
+        ...count,
+        ...le(dir.length),
+        ...le(offset),
+        0,
+        0,
+      ]),
     ],
     { type: 'application/zip' },
   )

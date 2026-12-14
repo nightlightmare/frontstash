@@ -45,14 +45,20 @@ const csv = (m) => {
     ['1', '2'],
   ])
 }
-const download = (m) => {
+const download = async (m) => {
   assert.equal(m.sanitizeFilename('CON.txt'), '_CON.txt')
+  // Stage 2: toZip works in any runtime (stored when deflate-raw is missing).
+  const zip = await m.toZip([{ name: '../a.txt', data: 'a'.repeat(100), lastModified: 0 }])
+  const bytes = new Uint8Array(await zip.arrayBuffer())
+  assert.deepEqual([...bytes.subarray(0, 4)], [0x50, 0x4b, 3, 4])
+  assert.equal(new TextDecoder().decode(bytes.subarray(30, 35)), 'a.txt')
   // No DOM: downloads are no-ops and must not throw.
   const warn = console.warn
   console.warn = () => {}
   try {
     m.downloadFile('x', 'a.txt')
     m.downloadURL('/a')
+    assert.equal(await m.downloadZip([], 'a.zip'), undefined)
   } finally {
     console.warn = warn
   }
@@ -112,7 +118,7 @@ const storage = async (m) => {
 const checks = {
   '.': async (m) => {
     csv(m)
-    download(m)
+    await download(m)
     await storage(m)
     assert.equal(new m.StashError('quota', 'full').code, 'quota')
   },
@@ -125,12 +131,13 @@ const targets = Object.entries(pkg.exports).filter(([subpath]) => subpath !== '.
 const loaded = await Promise.all(
   targets.map(([, target]) => import(new URL(`../${target.import.default}`, import.meta.url).href)),
 )
-await Promise.all(
-  targets.flatMap(([subpath, target], i) => {
-    const check = checks[subpath]
-    assert.ok(check, `no smoke check for "${subpath}"`)
-    return [check(loaded[i]), check(require(`../${target.require.default}`))]
-  }),
-)
+for (const [i, [subpath, target]] of targets.entries()) {
+  const check = checks[subpath]
+  assert.ok(check, `no smoke check for "${subpath}"`)
+  // oxlint-disable-next-line no-await-in-loop -- checks share console.warn, so run them in order
+  await check(loaded[i])
+  // oxlint-disable-next-line no-await-in-loop
+  await check(require(`../${target.require.default}`))
+}
 
 console.log(`smoke ok: ${Object.keys(checks).join(', ')}`)
