@@ -112,9 +112,7 @@ export async function writeZip(
       ...le(crc),
       ...le(body.size),
       ...le(raw.size),
-      ...le(n.length, 2),
-      0,
-      0,
+      ...le(n.length), // name length and an empty extra field length
     ]
     // Central header: version made by 2.0, no comment, disk 0, no attributes, local header offset.
     dir.push(0x50, 0x4b, 1, 2, 20, 0, ...common, ...le(0, 10), ...le(offset), ...n)
@@ -124,7 +122,6 @@ export async function writeZip(
   }
   signal?.throwIfAborted()
   limit(offset + dir.length)
-  const count = le(items.length, 2)
   return new Blob(
     [
       ...parts,
@@ -135,12 +132,8 @@ export async function writeZip(
         0x4b,
         5,
         6,
-        0,
-        0,
-        0,
-        0,
-        ...count,
-        ...count,
+        ...le(0),
+        ...le(items.length * 65537), // the entry count twice: on this disk and in total
         ...le(dir.length),
         ...le(offset),
         0,

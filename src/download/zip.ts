@@ -41,7 +41,8 @@ export async function toZip(files: Iterable<ZipEntry | File>, opts?: ZipOptions)
       seen.add(name)
       return {
         name,
-        data: f instanceof Blob ? f : f.data,
+        // A `File` has no `data`: it is the data itself.
+        data: (f as ZipEntry).data ?? f,
         time: +(f.lastModified ?? Date.now()),
       }
     }),
