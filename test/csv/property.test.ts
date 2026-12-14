@@ -70,3 +70,28 @@ describe('toCSV properties (papaparse as the oracle)', () => {
     )
   })
 })
+
+describe('typed date columns', () => {
+  const dates = fc.date({
+    min: new Date(Date.UTC(1900, 0, 1)),
+    max: new Date(Date.UTC(2100, 11, 31, 23, 59, 59, 999)),
+    noInvalidDate: true,
+  })
+
+  it("parses an 'iso' datetime cell back, in the same zone, to the date truncated to seconds", () => {
+    const zones = fc.constantFrom(['UTC', 'Z'], ['Etc/GMT-9', '+09:00'], ['Etc/GMT+5', '-05:00'])
+    fc.assert(
+      fc.property(dates, zones, (d, [timeZone, offset]) => {
+        const csv = toCSV([{ d }], {
+          timeZone,
+          bom: false,
+          header: false,
+          columns: [{ key: 'd', header: 'd', type: 'datetime' }],
+        })
+        expect(csv).toMatch(/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/)
+        const back = new Date(`${csv.replace(' ', 'T')}${offset}`)
+        expect(+back).toBe(Math.floor(+d / 1000) * 1000)
+      }),
+    )
+  })
+})
