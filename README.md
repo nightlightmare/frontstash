@@ -165,16 +165,33 @@ downloadFile(blob, 'report.pdf')
 
 Object URLs are revoked at the right moment (not too early for Safari, never leaked), the temporary link is attached to the DOM so Firefox downloads too, and file names are sanitized. On the server every `download*` is a no-op with a dev warning.
 
+## Copy to clipboard
+
+```ts
+import { copyToClipboard } from 'frontstash/download'
+
+button.addEventListener('click', async () => {
+  const ok = await copyToClipboard(shareLink) // true or false, never throws
+  toast(ok ? 'Copied' : 'Press Ctrl+C to copy')
+})
+
+await copyToClipboard(new Blob([html], { type: 'text/html' }))
+```
+
+**Call it from a user gesture** (a click or key handler), before any `await`: browsers only let a page write to the clipboard right after the user interacts with it.
+
+Text goes through `navigator.clipboard.writeText`. Where that API is missing (plain `http:` pages, old browsers) or refuses, the text is copied the old way, with `document.execCommand('copy')` from a temporary hidden `<textarea>`; the page's focus and selection are put back afterwards. A Blob is written as a `ClipboardItem` of its own type (`text/plain` when it has none) and has no fallback. Only `text/plain`, `text/html` and `image/png` are portable clipboard types: other types fail in some browsers, and the call resolves `false`. On the server it resolves `false` with a dev warning.
+
 ## API
 
-| Import                | Functions                                                                        |
-| --------------------- | -------------------------------------------------------------------------------- |
-| `frontstash/storage`  | `createStore`, `createAsyncStore`, `isStorageAvailable`, `cookieStorage`         |
-| `frontstash/csv`      | `toCSV`, `toCSVStream`, `escapeCsvCell`                                          |
-| `frontstash/storage`  | `createStore`, `isStorageAvailable`                                              |
-| `frontstash/csv`      | `toCSV`, `toCSVStream`, `escapeCsvCell`, `parseCSV`                              |
-| `frontstash/download` | `downloadFile`, `downloadJSON`, `downloadCSV`, `downloadURL`, `sanitizeFilename` |
-| `frontstash`          | everything above, plus `StashError`                                              |
+| Import                | Functions                                                                                           |
+| --------------------- | --------------------------------------------------------------------------------------------------- |
+| `frontstash/storage`  | `createStore`, `createAsyncStore`, `isStorageAvailable`, `cookieStorage`                            |
+| `frontstash/csv`      | `toCSV`, `toCSVStream`, `escapeCsvCell`                                                             |
+| `frontstash/storage`  | `createStore`, `isStorageAvailable`                                                                 |
+| `frontstash/csv`      | `toCSV`, `toCSVStream`, `escapeCsvCell`, `parseCSV`                                                 |
+| `frontstash/download` | `downloadFile`, `downloadJSON`, `downloadCSV`, `downloadURL`, `sanitizeFilename`, `copyToClipboard` |
+| `frontstash`          | everything above, plus `StashError`                                                                 |
 
 ### `frontstash/storage`
 
@@ -309,13 +326,14 @@ downloadJSON(value: unknown, filename: string, opts?: { space?: number }): void 
 downloadCSV<R extends object>(rows: Iterable<R>, filename: string, opts?: CsvOptions<R>): void
 downloadURL(url: string, filename?: string): void // same-origin, data: and blob: URLs
 sanitizeFilename(name: string, opts?: { replacement?: string; maxLength?: number }): string
+copyToClipboard(data: string | Blob): Promise<boolean> // see "Copy to clipboard"
 ```
 
 `sanitizeFilename` replaces characters Windows forbids (`<>:"/\|?*` and control characters, with `_` by default), escapes reserved device names (`CON`, `NUL`, `COM1`…), drops trailing dots and spaces, normalizes unicode to NFC and limits the length to 255 while keeping the extension. It returns `'download'` if nothing usable is left.
 
 ## SSR (Next.js, Nuxt)
 
-Every subpath is safe to import and call on the server: stores fall back to memory and `download*` calls do nothing. Read stored values in the browser after hydration so the server and the first client render agree. [`examples/`](examples) has minimal Next.js (app router) and Nuxt apps showing this; CI builds both and checks their server-rendered HTML.
+Every subpath is safe to import and call on the server: stores fall back to memory, `download*` calls do nothing and `copyToClipboard` resolves `false`. Read stored values in the browser after hydration so the server and the first client render agree. [`examples/`](examples) has minimal Next.js (app router) and Nuxt apps showing this; CI builds both and checks their server-rendered HTML.
 
 ```tsx
 'use client'
@@ -387,16 +405,17 @@ prefs().set('theme', 'dark', { ttl: '30d' })
 
 ## Size
 
-| Import                                        | min+gzip |
-| --------------------------------------------- | -------- |
-| `frontstash/storage` (`createStore`)          | < 2.2 kB |
-| `frontstash/storage` (`createAsyncStore`)     | < 2.8 kB |
-| `frontstash/storage` (`cookieStorage`)        | < 0.5 kB |
-| `frontstash/csv`                              | < 1.2 kB |
-| `frontstash/storage`                          | < 2.2 kB |
-| `frontstash/csv` (writer)                     | < 1.2 kB |
-| `frontstash/csv` (`parseCSV`)                 | < 1.0 kB |
-| `frontstash/download` (without `downloadCSV`) | < 0.6 kB |
+| Import                                        | min+gzip  |
+| --------------------------------------------- | --------- |
+| `frontstash/storage` (`createStore`)          | < 2.2 kB  |
+| `frontstash/storage` (`createAsyncStore`)     | < 2.8 kB  |
+| `frontstash/storage` (`cookieStorage`)        | < 0.5 kB  |
+| `frontstash/csv`                              | < 1.2 kB  |
+| `frontstash/storage`                          | < 2.2 kB  |
+| `frontstash/csv` (writer)                     | < 1.2 kB  |
+| `frontstash/csv` (`parseCSV`)                 | < 1.0 kB  |
+| `frontstash/download` (without `downloadCSV`) | < 0.6 kB  |
+| `frontstash/download` (`copyToClipboard`)     | < 0.47 kB |
 
 ## License
 
