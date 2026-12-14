@@ -6,6 +6,12 @@ export interface Column<R> {
   value?: (row: R) => unknown
   /** Turns the raw value into cell text, e.g. to format dates or numbers. */
   format?: (v: unknown) => string
+  /**
+   * `'number'`: numeric strings become numbers (locale decimal, no injection guard).
+   * `'date'` / `'datetime'`: a `Date`, epoch ms or date string, written per `dateFormat`;
+   * invalid dates become empty cells. Ignored when `format` is given.
+   */
+  type?: 'number' | 'date' | 'datetime'
 }
 
 export interface CsvOptions<R> {
@@ -27,4 +33,11 @@ export interface CsvOptions<R> {
   locale?: string
   /** Decimal separator for numbers; default `'auto'` follows `locale`. */
   decimalSeparator?: 'auto' | '.' | ','
+  /**
+   * For `'date'`/`'datetime'` columns. Default `'iso'`: `YYYY-MM-DD[ HH:mm:ss]`, read as a date
+   * by Excel and LibreOffice in every locale. `'locale'`: the numeric short date of `locale`.
+   */
+  dateFormat?: 'iso' | 'locale'
+  /** IANA time zone for `'date'`/`'datetime'` columns; defaults to the runtime's. */
+  timeZone?: string
 }
