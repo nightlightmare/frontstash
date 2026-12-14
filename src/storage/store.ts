@@ -27,6 +27,7 @@ export function createStore<S extends Record<string, unknown>>(opts: StoreOption
     deserialize = fromJSON,
     onQuotaExceeded,
     onError,
+    schema,
   } = opts
   if (!namespace || namespace.includes(':')) {
     throw new TypeError(`[frontstash] invalid namespace: "${namespace}"`)
@@ -37,7 +38,7 @@ export function createStore<S extends Record<string, unknown>>(opts: StoreOption
 
   /** Reports `code` for `what` (a key or a storage) to `onError` and returns the error. */
   const report = (code: StashErrorCode, what: string, cause?: unknown): StashError => {
-    const err = new StashError(code, `${code}: ${what}`, { cause })
+    const err = new StashError(code, what, { cause })
     onError?.(err)
     return err
   }
@@ -47,7 +48,7 @@ export function createStore<S extends Record<string, unknown>>(opts: StoreOption
     if (!resolved) {
       resolved = resolve()
       const s = resolved[0]
-      if (migrate && s) for (const k of own(s)) read(k)
+      if (migrate) for (const k of own(s)) read(k)
     }
     return resolved
   }
@@ -59,12 +60,13 @@ export function createStore<S extends Record<string, unknown>>(opts: StoreOption
     return fallback !== 'none' ? [new MemoryStorage(), 'memory'] : [undefined, backend]
   }
 
-  const full = (key: keyof S): string => prefix + String(key)
+  const full = (key: keyof S): string => prefix + (key as string)
 
-  const own = (s: StorageLike): string[] => {
+  /** The full keys of this namespace; none without a storage (`i < undefined` is false). */
+  const own = (s: StorageLike | undefined): string[] => {
     const out: string[] = []
-    for (let i = 0; i < s.length; i++) {
-      const k = s.key(i)
+    for (let i = 0; i < (s?.length as number); i++) {
+      const k = s!.key(i)
       if (k?.startsWith(prefix)) out.push(k)
     }
     return out
@@ -92,44 +94,57 @@ export function createStore<S extends Record<string, unknown>>(opts: StoreOption
     return false
   }
 
+  /** The value of the last `read`: the schema's output, never written back (ADR 16). */
+  let output: unknown
+
   /**
-   * A live (present, valid, unexpired, current version) envelope. Expired entries are removed on
-   * the way, stale ones migrated (ADR 11).
+   * A live (present, valid, unexpired, current version) envelope; its value is left in `output`.
+   * Expired entries are removed on the way, stale ones migrated (ADR 11), then validated (ADR 16).
    */
   const read = (k: string, loud?: boolean): Envelope | undefined => {
     const s = use()[0]
-    const env = s && load(s, k, loud)
+    let env = s && load(s, k, loud)
     if (!env) return
-    if (isExpired(env, Date.now())) return void s!.removeItem(k)
-    if (env.v === version) return env
-    if (!migrate) return void s!.removeItem(k)
-    try {
-      const key = k.slice(prefix.length)
-      const patch: Record<string, unknown> = migrate({ [key]: env.d }, env.v) ?? {}
-      for (const p of Object.keys(patch)) write(prefix + p, patch[p], env.e)
-      const d = Object.hasOwn(patch, key) ? patch[key] : undefined
-      if (d === undefined) s!.removeItem(k)
-      else return pack(d, env.e)
-    } catch (err) {
-      report('migration_failed', k, err)
+    const key = k.slice(prefix.length)
+    if (isExpired(env, Date.now())) env = void s!.removeItem(k)
+    else if (env.v < version) {
+      try {
+        const patch: Record<string, unknown> = migrate?.({ [key]: env.d }, env.v) ?? {}
+        for (const p of Object.keys(patch)) write(prefix + p, patch[p], env.e)
+        const d = Object.hasOwn(patch, key) ? patch[key] : undefined
+        env = d === undefined ? void s!.removeItem(k) : pack(d, env.e)
+      } catch (err) {
+        env = void report('migration_failed', k, err)
+      }
     }
+    output = env?.d
+    const check = env && schema?.[key]
+    if (check) {
+      const r = check['~standard'].validate(output)
+      if (r instanceof Promise)
+        throw new TypeError('[frontstash] async schema: use createAsyncStore')
+      if (r.issues) env = void (loud && report('corrupt', k, r.issues))
+      else output = r.value
+    }
+    return env
   }
 
   const pack = (d: unknown, e?: number): Envelope => {
     const env = { v: version } as Envelope
-    if (e !== undefined) env.e = e
+    // An expiry is a timestamp, never 0.
+    if (e) env.e = e
     if (lru) env.a = Date.now()
     env.d = d
     return env
   }
 
-  const purge = (s: StorageLike): number => {
+  const purge = (s: StorageLike | undefined): number => {
     let n = 0
     const now = Date.now()
     for (const k of own(s)) {
-      const env = load(s, k)
+      const env = load(s!, k)
       if (env && isExpired(env, now)) {
-        s.removeItem(k)
+        s!.removeItem(k)
         n++
       }
     }
@@ -147,7 +162,8 @@ export function createStore<S extends Record<string, unknown>>(opts: StoreOption
         oldest = k
       }
     }
-    if (oldest === undefined) return false
+    // Keys are never empty: they start with the prefix.
+    if (!oldest) return false
     s.removeItem(oldest)
     emit(s, oldest)
     return true
@@ -201,13 +217,13 @@ export function createStore<S extends Record<string, unknown>>(opts: StoreOption
           // Recording the use is best effort.
         }
       }
-      return env.d
+      return output
     },
     set: (key, value, o) => changed(full(key), write(full(key), value, expiry(o?.ttl))),
     update(key, fn, o) {
       const k = full(key)
       const env = read(k, true)
-      return changed(k, write(k, fn(env?.d as never), expiry(o?.ttl, env?.e)))
+      return changed(k, write(k, fn((env && output) as never), expiry(o?.ttl, env?.e)))
     },
     remove(key) {
       const k = full(key)
@@ -217,25 +233,19 @@ export function createStore<S extends Record<string, unknown>>(opts: StoreOption
     },
     has: (key) => !!read(full(key), true),
     keys() {
-      const s = use()[0]
-      return s
-        ? own(s)
-            .filter((k) => read(k))
-            .map((k) => k.slice(prefix.length))
-        : []
+      return own(use()[0])
+        .filter((k) => read(k))
+        .map((k) => k.slice(prefix.length))
     },
     clear() {
       const s = use()[0]
-      if (s) {
-        for (const k of own(s)) {
-          s.removeItem(k)
-          emit(s, k)
-        }
+      for (const k of own(s)) {
+        s!.removeItem(k)
+        emit(s, k)
       }
     },
     purgeExpired() {
-      const s = use()[0]
-      return s ? purge(s) : 0
+      return purge(use()[0])
     },
     subscribe: (key, cb) =>
       listen(use()[0], full(key), (source) => cb(store.get(key) as never, source)),

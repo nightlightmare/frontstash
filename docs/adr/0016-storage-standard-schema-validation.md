@@ -39,3 +39,16 @@ had 50 B of headroom.
 
 `StashError.message` no longer starts with the code. Code that parsed messages instead of reading
 `code` breaks; the docs always said to branch on `code`.
+
+## Implementation note (2026-12-14)
+
+Measured `frontstash/storage`: 2149 B before, **2190 B** after (limit 2200 B, unchanged). Besides
+the message change and the single validation exit in `read`, the savings were: the schema's output
+is kept in a closure variable next to `read` instead of a copied envelope (so the LRU refresh in
+`get` writes the stored value without re-reading it); `own()` and `purge()` accept a missing
+storage, which removes the guards in `keys`, `clear`, `purgeExpired` and the first-use migration;
+`migrate?.()`; truthiness checks where a key or an expiry can never be empty or `0`; a shorter
+envelope shape check (`'d' in Object(x)`, a shared optional-number check); `undefined <= now` for
+"no expiry"; `[...subs]`; a null-safe destructuring in `isQuotaError`; `${ttl}` in the TTL error.
+None of these changes documented behaviour (a symbol key, never valid for a namespaced store, now throws instead of being stringified). The root entry grew from 3.47 kB to 3.52 kB; its limit moves from
+3.5 kB to 3.6 kB (measured + margin), as the issue allows.

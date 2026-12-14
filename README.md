@@ -45,6 +45,23 @@ store.update('recent', (list = []) => [...list, 'item'].slice(-10))
 store.subscribe('theme', (t) => applyTheme(t)) // fires for this tab and other tabs
 ```
 
+Validate what comes back with any [Standard Schema](https://standardschema.dev) library (Zod,
+Valibot, ArkType, …); the store's types are inferred from the schemas:
+
+```ts
+import { z } from 'zod'
+
+const prefs = createStore({
+  namespace: 'prefs',
+  schema: {
+    theme: z.enum(['light', 'dark']),
+    fontSize: z.number().int().min(8).max(48).default(14),
+  },
+})
+
+prefs.get('theme') // 'light' | 'dark' | undefined; a hand-edited 'blue' reads as missing (onError: corrupt)
+```
+
 - Never crashes your app: private mode, sandboxed iframes, corrupted data and failing migrations fall back gracefully, and a full quota frees expired entries first
 - TTL per key: `30s`, `15m`, `2h`, `7d` or milliseconds
 - `Date`, `Map`, `Set`, `BigInt` and `undefined` survive the round trip
@@ -111,6 +128,7 @@ isStorageAvailable(kind: 'local' | 'session'): boolean
 | `version`         | `1`               | current data format version, stored with every record                                                  |
 | `migrate`         | none              | `(old, fromVersion) => patch \| undefined`: upgrades records of an older version                       |
 | `onError`         | none              | receives a `StashError` with code `corrupt`, `quota`, `unavailable` or `migration_failed`              |
+| `schema`          | none              | `{ [key]: StandardSchema }`: validates values on read; invalid data is corrupt; infers `S`             |
 | `serialize`       | typed JSON        | turns the stored envelope into a string; the default keeps `Date`, `Map`, `Set`, `BigInt`, `undefined` |
 | `deserialize`     | typed JSON        | turns a stored string back into the envelope                                                           |
 
@@ -132,6 +150,7 @@ store.backend // 'local' | 'session' | 'memory' | 'custom': the storage actually
 - **Availability** is checked with a test write (the object alone proves nothing in old Safari private mode) and cached. Unavailable storage triggers `onError(unavailable)` once and falls back to a private in-memory store.
 - **Stored format:** `{"v":1,"e":1735689600000,"d":<value>}` (`v` the version, `e` only with a TTL). Plain JSON values are stored as plain JSON; `Date`, `Map`, `Set`, `BigInt` and `undefined` become strings tagged with a leading `\0`. `set(key, undefined)` removes the key.
 - **Corrupt data** (invalid JSON, a value without the envelope, a record from a newer `version`) triggers `onError(corrupt)` and reads as missing; it stays in place until overwritten.
+- **Schemas** (`schema`) are validated on read only: `get`, `has`, `update`'s `prev`, `keys()` and `subscribe` values, after expiry and migration. Writes are not validated (TypeScript already checks them). A value that fails is corrupt: `onError(corrupt)` with the schema's issues as `cause`, it reads as missing and stays in place (`keys()` skips it silently). The schema's output is returned, so defaults and coercions apply, but it is never written back. Keys without a schema are not checked. Validators must be synchronous: an async one throws a `TypeError` (use `createAsyncStore`). Without a type argument, `S` is inferred from `schema`.
 - **Migrations.** When `version` goes up, each older record is passed to `migrate` once, as `{ [key]: oldValue }`, together with its version. Return the store keys to save with the new version: the same key to transform it, another key to rename it, `old` to keep it, or `undefined` to delete it. All older records of the namespace are migrated on the store's first use; ones written later by a tab on the old version are migrated when read. If `migrate` throws, `onError(migration_failed)` fires, the record reads as missing and stays in place. Without `migrate`, older records are discarded.
 - **`subscribe`** fires after every successful `set`, `update`, `remove`, `clear` and LRU eviction made by any store of this tab on the same storage (`'local'`), and on `storage` events from other tabs (`'other-tab'`; Web Storage only). The callback gets the value as `get` returns it (`undefined` once removed). Expiry and migrations do not notify. A throwing callback does not affect the write or other subscribers.
 - **Full quota** (`QuotaExceededError`, `code 22`, `NS_ERROR_DOM_QUOTA_REACHED`): expired entries of the namespace are evicted and the write is retried; with `'evict-lru'` the least recently used entries go next (last use is recorded on write and refreshed by `get` at most once a minute per key, so reads do not cause a write and a cross-tab `storage` event each time). If it still does not fit, `onError(quota)` fires and `set` returns `false`. Only `'throw'` makes `set` throw.

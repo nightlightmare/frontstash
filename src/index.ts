@@ -11,6 +11,7 @@ export {
   createStore,
   isStorageAvailable,
   type Backend,
+  type StandardSchemaV1,
   type StorageLike,
   type Store,
   type StoreOptions,
