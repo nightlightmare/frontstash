@@ -29,6 +29,15 @@ describe('SSR (plain Node, no DOM)', () => {
     expect(toCSV([{ a: 1 }], { locale: 'en-US', bom: false })).toBe('a\r\n1')
   })
 
+  it('parses windows-1251 CSV on the server', async () => {
+    const { parseCSV } = await import('../src/csv/index')
+    expect(parseCSV(Uint8Array.of(0xc0, 0x3b, 0xe0))).toMatchObject({
+      headers: ['А', 'а'],
+      delimiter: ';',
+      encoding: 'windows-1251',
+    })
+  })
+
   it('turns every download* into a no-op with a dev warning', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const createObjectURL = vi.spyOn(URL, 'createObjectURL')

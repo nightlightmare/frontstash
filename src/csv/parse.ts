@@ -43,8 +43,8 @@ const decode = (bytes: Uint8Array, label: string): [string, string] => {
         let high = 0
         let letters = 0
         for (const x of bytes) {
-          if (x > 191) (high++, letters++)
-          else if ((x | 32) > 96 && (x | 32) < 123) letters++
+          if (x > 191) high++
+          if (x > 191 || ((x | 32) > 96 && (x | 32) < 123)) letters++
         }
         label = high && high * 10 >= letters * 3 ? 'windows-1251' : 'windows-1252'
       }
