@@ -267,7 +267,9 @@ Facts looked up for this pass (2026-12-14):
 
 - **Answer:** `createAsyncStore<S>(opts: AsyncStoreOptions<S>): AsyncStore<S>` in
   `frontstash/storage`. Every `Store` method returns a Promise of the same result; `subscribe`
-  stays synchronous (returns `unsubscribe`); `backend` is `'indexeddb' | 'memory'`.
+  stays synchronous (returns `unsubscribe`); `backend` is a
+  `Promise<'indexeddb' | 'memory'>`, since the database is opened lazily and a getter must not
+  block.
 - **Why:** spec §10: "the same API, but asynchronous".
 
 ### 26. Which options carry over?
