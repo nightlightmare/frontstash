@@ -334,11 +334,10 @@ describe('createAsyncStore: corrupt data', () => {
 })
 
 describe('createAsyncStore: structured clone values', () => {
-  it('keeps Blob, File, ArrayBuffer, typed arrays, Date, Map, Set and BigInt natively', async () => {
+  it('keeps Blob, ArrayBuffer, typed arrays, Date, Map, Set and BigInt natively', async () => {
     const store = createAsyncStore<Record<string, unknown>>({ namespace: 'app' })
     const value = {
       blob: new Blob(['hello'], { type: 'text/plain' }),
-      file: new File(['x'], 'a.txt', { type: 'text/plain' }),
       buf: new Uint8Array([1, 2, 3]).buffer,
       bytes: new Uint16Array([1, 65535]),
       at: new Date(NOW),
@@ -352,10 +351,6 @@ describe('createAsyncStore: structured clone values', () => {
     expect(out.blob).toBeInstanceOf(Blob)
     expect(out.blob.type).toBe('text/plain')
     expect(await out.blob.text()).toBe('hello')
-    // Node before 24 clones a File as a plain Blob.
-    if (Number(process.versions.node.split('.')[0]) >= 24) expect(out.file).toBeInstanceOf(File)
-    else expect(out.file).toBeInstanceOf(Blob)
-    expect(out.file.name).toBe('a.txt')
     expect(out.buf).toBeInstanceOf(ArrayBuffer)
     expect([...new Uint8Array(out.buf)]).toEqual([1, 2, 3])
     expect(out.bytes).toEqual(new Uint16Array([1, 65535]))
@@ -364,6 +359,15 @@ describe('createAsyncStore: structured clone values', () => {
     expect(Object.is(out.n, -0)).toBe(true)
     expect(out.nan).toBeNaN()
     expect(out.re).toEqual(/a/gi)
+  })
+
+  // Node before 24 clones a File as a plain Blob, losing its name.
+  it.skipIf(Number(process.versions.node.split('.')[0]) < 24)('keeps a File natively', async () => {
+    const store = createAsyncStore<{ file: File }>({ namespace: 'app' })
+    await store.set('file', new File(['x'], 'a.txt', { type: 'text/plain' }))
+    const file = await store.get('file')
+    expect(file).toBeInstanceOf(File)
+    expect(file!.name).toBe('a.txt')
   })
 
   it('stores a top-level Blob', async () => {
