@@ -13,7 +13,7 @@ const subs = new Set<Sub>()
  */
 export function emit(s: StorageLike | null | undefined, k: string | null, source?: Source): void {
   // A copy: callbacks may (un)subscribe while we iterate.
-  for (const [ss, kk, cb] of Array.from(subs)) {
+  for (const [ss, kk, cb] of [...subs]) {
     if (ss === s && (k === null || k === kk)) {
       try {
         cb(source ?? 'local')

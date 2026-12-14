@@ -1,4 +1,5 @@
 import type { StashError } from '../shared/errors'
+import type { StandardSchemaV1 } from './standard-schema'
 
 /** The subset of the Web Storage API a store needs. `localStorage` and `sessionStorage` match it. */
 export interface StorageLike {
@@ -42,6 +43,14 @@ export interface StoreOptions<S extends Record<string, unknown>> {
   onQuotaExceeded?: 'evict-expired' | 'evict-lru' | 'throw'
   /** Called for corrupt data, a full quota, an unavailable storage and failed migrations. */
   onError?: (err: StashError) => void
+  /**
+   * Per-key Standard Schema validators (Zod, Valibot, ArkType, …), checked on every read after
+   * expiry and migration; keys without one are not checked. Invalid data is corrupt: `onError`
+   * gets `StashError('corrupt')` with the issues as `cause`, and the entry reads as missing. The
+   * schema's output is returned and never written back. Writes are not validated. Validators must
+   * be synchronous. Without a type argument, `S` is inferred from this map.
+   */
+  schema?: { [K in keyof S]?: StandardSchemaV1<unknown, S[K]> }
 }
 
 export interface Store<S extends Record<string, unknown>> {

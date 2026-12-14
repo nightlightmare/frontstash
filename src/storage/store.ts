@@ -27,6 +27,7 @@ export function createStore<S extends Record<string, unknown>>(opts: StoreOption
     deserialize = fromJSON,
     onQuotaExceeded,
     onError,
+    schema,
   } = opts
   if (!namespace || namespace.includes(':')) {
     throw new TypeError(`[frontstash] invalid namespace: "${namespace}"`)
@@ -37,7 +38,7 @@ export function createStore<S extends Record<string, unknown>>(opts: StoreOption
 
   /** Reports `code` for `what` (a key or a storage) to `onError` and returns the error. */
   const report = (code: StashErrorCode, what: string, cause?: unknown): StashError => {
-    const err = new StashError(code, `${code}: ${what}`, { cause })
+    const err = new StashError(code, what, { cause })
     onError?.(err)
     return err
   }
@@ -59,7 +60,7 @@ export function createStore<S extends Record<string, unknown>>(opts: StoreOption
     return fallback !== 'none' ? [new MemoryStorage(), 'memory'] : [undefined, backend]
   }
 
-  const full = (key: keyof S): string => prefix + String(key)
+  const full = (key: keyof S): string => prefix + (key as string)
 
   const own = (s: StorageLike): string[] => {
     const out: string[] = []
@@ -92,32 +93,44 @@ export function createStore<S extends Record<string, unknown>>(opts: StoreOption
     return false
   }
 
+  /** The value of the last `read`: the schema's output, never written back (ADR 16). */
+  let value: unknown
+
   /**
-   * A live (present, valid, unexpired, current version) envelope. Expired entries are removed on
-   * the way, stale ones migrated (ADR 11).
+   * A live (present, valid, unexpired, current version) envelope; its value is left in `value`.
+   * Expired entries are removed on the way, stale ones migrated (ADR 11), then validated (ADR 16).
    */
   const read = (k: string, loud?: boolean): Envelope | undefined => {
     const s = use()[0]
-    const env = s && load(s, k, loud)
+    let env = s && load(s, k, loud)
     if (!env) return
-    if (isExpired(env, Date.now())) return void s!.removeItem(k)
-    if (env.v === version) return env
-    if (!migrate) return void s!.removeItem(k)
-    try {
-      const key = k.slice(prefix.length)
-      const patch: Record<string, unknown> = migrate({ [key]: env.d }, env.v) ?? {}
-      for (const p of Object.keys(patch)) write(prefix + p, patch[p], env.e)
-      const d = Object.hasOwn(patch, key) ? patch[key] : undefined
-      if (d === undefined) s!.removeItem(k)
-      else return pack(d, env.e)
-    } catch (err) {
-      report('migration_failed', k, err)
+    const key = k.slice(prefix.length)
+    if (isExpired(env, Date.now())) env = void s!.removeItem(k)
+    else if (env.v < version) {
+      try {
+        const patch: Record<string, unknown> = migrate?.({ [key]: env.d }, env.v) ?? {}
+        for (const p of Object.keys(patch)) write(prefix + p, patch[p], env.e)
+        const d = Object.hasOwn(patch, key) ? patch[key] : undefined
+        env = d === undefined ? void s!.removeItem(k) : pack(d, env.e)
+      } catch (err) {
+        env = void report('migration_failed', k, err)
+      }
     }
+    value = env?.d
+    const check = env && schema?.[key]
+    if (check) {
+      const r = check['~standard'].validate(value)
+      if (r instanceof Promise) throw new TypeError('[frontstash] async schema: use createAsyncStore')
+      if (r.issues) env = void (loud && report('corrupt', k, r.issues))
+      value = r.value
+    }
+    return env
   }
 
   const pack = (d: unknown, e?: number): Envelope => {
     const env = { v: version } as Envelope
-    if (e !== undefined) env.e = e
+    // An expiry is a timestamp, never 0.
+    if (e) env.e = e
     if (lru) env.a = Date.now()
     env.d = d
     return env
@@ -147,7 +160,8 @@ export function createStore<S extends Record<string, unknown>>(opts: StoreOption
         oldest = k
       }
     }
-    if (oldest === undefined) return false
+    // Keys are never empty: they start with the prefix.
+    if (!oldest) return false
     s.removeItem(oldest)
     emit(s, oldest)
     return true
@@ -201,13 +215,13 @@ export function createStore<S extends Record<string, unknown>>(opts: StoreOption
           // Recording the use is best effort.
         }
       }
-      return env.d
+      return value
     },
     set: (key, value, o) => changed(full(key), write(full(key), value, expiry(o?.ttl))),
     update(key, fn, o) {
       const k = full(key)
       const env = read(k, true)
-      return changed(k, write(k, fn(env?.d as never), expiry(o?.ttl, env?.e)))
+      return changed(k, write(k, fn((env && value) as never), expiry(o?.ttl, env?.e)))
     },
     remove(key) {
       const k = full(key)
