@@ -76,3 +76,27 @@ Terms used across frontstash code, docs and issues.
   built package and uses it during server rendering; not published (ADR 15).
 - **SSR smoke test**: `pnpm smoke:ssr <example>`: starts a built example and checks markers in its
   server-rendered HTML.
+
+## Stage 2 terms
+
+- **Schema**: the per-key Standard Schema map of a store (`schema: { theme: z.enum([...]) }`).
+  Values are validated on read; a value that fails is a corrupt entry (ADR 16).
+- **Async store**: what `createAsyncStore` returns: the `Store` API with Promises, backed by
+  IndexedDB (database `frontstash`, object store `kv`) or memory (ADR 17).
+- **Codec**: the async store's optional value pipeline: serialize → compress → encrypt. **Codec
+  flags** (`c` in the envelope: `1` compressed, `2` encrypted) say how a record was encoded, so
+  every record decodes on its own (ADR 18).
+- **Fail closed**: an encrypting store without WebCrypto refuses to write instead of writing
+  plaintext.
+- **Cookie storage**: `cookieStorage()`, a `StorageLike` over `document.cookie`. A **cookie
+  snapshot** is one built from a `Cookie` header on the server; it is read-only (ADR 19).
+- **Detection**: what `parseCSV` does with `'auto'`: picks the delimiter by consistent counts and
+  the encoding by BOM, strict UTF-8, then windows-1251/1252 by high-byte density (ADR 20).
+- **Typed column**: a CSV or XLSX column with `type: 'number' | 'date' | 'datetime'`; dates are
+  written so spreadsheets recognise them (ADR 21).
+- **ZIP writer**: the internal ZIP generator shared by `toZip` and `toXLSX`: UTF-8 names,
+  `deflate-raw` when available and smaller, no ZIP64 (ADR 22).
+- **Streaming save**: `saveStream`, piping a stream into a file chosen with the File System Access
+  picker (Chromium), or the **fallback download**: buffering into a Blob and `downloadFile`
+  (ADR 23).
+- **Demo site**: the `site/` Vite app deployed to GitHub Pages (ADR 24).
