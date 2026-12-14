@@ -8,7 +8,13 @@ export const CASES = [
   { name: 'en', locale: 'en-US', delimiter: ',', language: 1033 },
 ]
 
-/** Cyrillic, numbers with decimals, negatives, a formula, a phone, quotes and line breaks. */
+/** Typed date cells are written as wall time in this zone, so the expected serials are fixed. */
+export const timeZone = 'UTC'
+
+/**
+ * Cyrillic, numbers with decimals, negatives, a formula, a phone, quotes and line breaks, and
+ * typed date / datetime cells from a `Date`, a date string and epoch milliseconds.
+ */
 export const rows = [
   {
     id: 1,
@@ -16,6 +22,8 @@ export const rows = [
     total: 1.5,
     formula: '=SUM(A1:A2)',
     note: 'Ёлка; "кавычки", запятая',
+    date: new Date(Date.UTC(2024, 0, 2, 23, 30, 5)),
+    datetime: new Date(Date.UTC(2024, 0, 2, 23, 30, 5, 678)),
   },
   {
     id: 2,
@@ -23,6 +31,8 @@ export const rows = [
     total: -2.25,
     formula: '+7 999 123-45-67',
     note: 'строка 1\nстрока 2',
+    date: '2024-12-31T10:00:00Z',
+    datetime: Date.UTC(1999, 11, 31, 0, 0, 59),
   },
 ]
 
@@ -32,7 +42,15 @@ export const columns = [
   { key: 'total', header: 'Сумма' },
   { key: 'formula', header: 'Формула' },
   { key: 'note', header: 'Заметка' },
+  { key: 'date', header: 'Дата', type: 'date' },
+  { key: 'datetime', header: 'Дата и время', type: 'datetime' },
 ]
+
+/** The spreadsheet serial (days since 1899-12-30) of `value`'s UTC wall time, per column type. */
+const serial = (value, type) => {
+  const ms = Math.floor(+new Date(value) / 1000) * 1000
+  return (type === 'date' ? Math.floor(ms / 864e5) * 864e5 : ms) / 864e5 + 25569
+}
 
 /**
  * LibreOffice CSV import filter options that behave like Excel opening the file in `c`'s locale.
@@ -48,7 +66,8 @@ const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
 /** Problems found in the converted workbook; empty when it matches the fixture. */
 export const checkWorkbook = (data) => {
   // LibreOffice names the sheet after the CSV file; there is only one.
-  const wb = XLSX.read(data, { type: 'buffer' })
+  // `cellNF` keeps number formats, which tell a date cell from a plain number.
+  const wb = XLSX.read(data, { type: 'buffer', cellNF: true })
   const sheet = wb.Sheets[wb.SheetNames[0]]
   const errors = []
   const range = XLSX.utils.decode_range(sheet['!ref'] ?? 'A1')
@@ -62,8 +81,17 @@ export const checkWorkbook = (data) => {
     line.forEach((want, c) => {
       const ref = `${letters[c]}${r + 1}`
       const cell = sheet[ref]
+      const type = r > 0 && columns[c].type
       if (cell?.f !== undefined) {
         errors.push(`${ref}: expected text, got formula =${cell.f}`)
+      } else if (type) {
+        // Without `cellDates`, SheetJS reads a date as a serial number with a date format.
+        const days = serial(want, type)
+        const isDate = cell?.t === 'n' && XLSX.SSF.is_date(cell.z ?? 'General')
+        if (!isDate || Math.abs(cell.v - days) > 1e-6)
+          errors.push(
+            `${ref}: expected ${type} ${XLSX.SSF.format('yyyy-mm-dd hh:mm:ss', days)}, got ${JSON.stringify(cell?.w ?? cell?.v)}`,
+          )
       } else if (typeof want === 'number') {
         if (cell?.t !== 'n' || cell.v !== want)
           errors.push(`${ref}: expected number ${want}, got ${JSON.stringify(cell?.v)}`)

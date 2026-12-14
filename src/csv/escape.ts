@@ -10,9 +10,9 @@ const NEEDS_QUOTES = /["\r\n]|^\s|\s$/
  */
 export function cellText(value: unknown, decimal = '.'): [text: string, numeric: boolean] {
   if (value == null) return ['', false]
-  if (typeof value === 'number') return [String(value).replace('.', decimal), true]
-  if (typeof value === 'bigint') return [String(value), true]
-  if (value instanceof Date) return [Number.isNaN(+value) ? '' : value.toISOString(), false]
+  if (typeof value === 'number' || typeof value === 'bigint')
+    return [String(value).replace('.', decimal), true]
+  if (value instanceof Date) return [isNaN(+value) ? '' : value.toISOString(), false]
   if (typeof value === 'object') return [JSON.stringify(value), false]
   return [String(value), false]
 }

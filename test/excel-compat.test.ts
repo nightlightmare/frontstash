@@ -9,20 +9,42 @@ import {
   columns,
   filterOptions,
   rows,
+  timeZone,
   type CompatCase,
 } from '../scripts/excel-compat/cases.mjs'
 
 const ru = CASES.find((c) => c.name === 'ru') as CompatCase
 const en = CASES.find((c) => c.name === 'en') as CompatCase
 
+/** Days since 1899-12-30 for a UTC wall time, as spreadsheets store dates. */
+const serial = (y: number, m: number, d: number, h = 0, mi = 0, s = 0): number =>
+  Date.UTC(y, m - 1, d, h, mi, s) / 864e5 + 25569
+
+/** The typed date cells of the fixture, as LibreOffice stores them: numbers with a date format. */
+const dates = [
+  [serial(2024, 1, 2), serial(2024, 1, 2, 23, 30, 5)],
+  [serial(2024, 12, 31), serial(1999, 12, 31, 0, 0, 59)],
+]
+const dateCell = (v: number) => ({ t: 'n', v, z: 'YYYY-MM-DD HH:MM:SS' })
+
 /** An XLSX file as LibreOffice should produce it from the fixture: one typed cell per field. */
 const goodSheet = (): unknown[][] => [
   columns.map((c) => c.header),
-  ...rows.map((r) => [r.id, r.name, r.total, r.formula, r.note]),
+  ...rows.map((r, i) => [r.id, r.name, r.total, r.formula, r.note, ...dates[i]!]),
 ]
+
+/** Patches the date cells (F2:G3) to date-formatted numbers, like LibreOffice writes them. */
+const withDates = (ws: XLSX.WorkSheet): void => {
+  dates.forEach((line, r) =>
+    line.forEach((v, c) => {
+      ws[`${'FG'[c]}${r + 2}`] = dateCell(v)
+    }),
+  )
+}
 
 const xlsx = (aoa: unknown[][], patch?: (ws: XLSX.WorkSheet) => void): Uint8Array => {
   const ws = XLSX.utils.aoa_to_sheet(aoa)
+  if (aoa[0]!.length === columns.length) withDates(ws)
   patch?.(ws)
   const wb = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(wb, ws, 'Sheet1')
@@ -41,6 +63,12 @@ describe('excel-compat cases', () => {
     expect(csv).toContain(';1,5;')
     expect(csv).toContain(";'=SUM(A1:A2);")
     expect(toCSV(rows, { columns, locale: en.locale })).toContain(',1.5,')
+  })
+
+  it('writes the typed date columns as ISO dates in the fixed time zone', () => {
+    const csv = toCSV(rows, { columns, locale: ru.locale, timeZone })
+    expect(csv).toContain(';2024-01-02;2024-01-02 23:30:05\r\n')
+    expect(csv.endsWith(';2024-12-31;1999-12-31 00:00:59')).toBe(true)
   })
 
   it('builds LibreOffice CSV filter options that mimic Excel in that locale', () => {
@@ -73,7 +101,7 @@ describe('checkWorkbook', () => {
 
   it('reports a wrong column count, e.g. when the delimiter was not recognised', () => {
     const aoa = goodSheet().map((r) => [r.join(';')])
-    expect(checkWorkbook(xlsx(aoa))).toContainEqual(expect.stringMatching(/5 columns, got 1/))
+    expect(checkWorkbook(xlsx(aoa))).toContainEqual(expect.stringMatching(/7 columns, got 1/))
   })
 
   it('reports garbled Cyrillic', () => {
@@ -86,6 +114,37 @@ describe('checkWorkbook', () => {
     const aoa = goodSheet()
     ;(aoa[1] as unknown[])[2] = '1,5'
     expect(checkWorkbook(xlsx(aoa))).toContainEqual(expect.stringMatching(/C2: expected number/))
+  })
+
+  it('accepts any date format, e.g. the built-in short date', () => {
+    const errors = checkWorkbook(
+      xlsx(goodSheet(), (ws) => {
+        ws['F2'] = { t: 'n', v: dates[0]![0], z: 'm/d/yy' }
+      }),
+    )
+    expect(errors).toEqual([])
+  })
+
+  it('reports a date that was read as text', () => {
+    const errors = checkWorkbook(
+      xlsx(goodSheet(), (ws) => {
+        ws['G2'] = { t: 's', v: '2024-01-02 23:30:05' }
+      }),
+    )
+    expect(errors).toEqual([expect.stringMatching(/G2: expected datetime 2024-01-02 23:30:05/)])
+  })
+
+  it('reports a date stored as a plain number or with the wrong value', () => {
+    const errors = checkWorkbook(
+      xlsx(goodSheet(), (ws) => {
+        ws['F2'] = { t: 'n', v: dates[0]![0] }
+        ws['G3'] = dateCell(dates[1]![1]! + 1 / 24)
+      }),
+    )
+    expect(errors).toEqual([
+      expect.stringMatching(/F2: expected date 2024-01-02 00:00:00/),
+      expect.stringMatching(/G3: expected datetime 1999-12-31 00:00:59/),
+    ])
   })
 
   it('reports extra rows, e.g. a line break that split a record', () => {

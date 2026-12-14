@@ -12,8 +12,11 @@ export interface CompatRow {
   total: number
   formula: string
   note: string
+  date: Date | string
+  datetime: Date | number
 }
 export declare const CASES: CompatCase[]
+export declare const timeZone: string
 export declare const rows: CompatRow[]
 export declare const columns: Column<CompatRow>[]
 export declare const filterOptions: (c: CompatCase) => string

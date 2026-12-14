@@ -209,13 +209,14 @@ function parseCSV(input: string | ArrayBuffer | ArrayBufferView, opts?: ParseOpt
 function parseCSV(input: string | ArrayBuffer | ArrayBufferView, opts: ParseOptions & { header: false }): ParseResult<string[]>;
 ```
 
-- **Typed columns (ADR 21).** `'number'`: numbers and bigints as before; a non-empty string with a
+- **Typed columns (ADR 21).** `'number'`: numbers and bigints as before; a non-blank string with a
   finite `Number()` is written as that number (locale decimal separator, no injection guard);
   anything else as text. `'date'` / `'datetime'`: a `Date`, epoch milliseconds or a string `Date`
   can parse, as wall time in `timeZone`. `dateFormat: 'iso'` writes `YYYY-MM-DD` /
   `YYYY-MM-DD HH:mm:ss` (read as dates by Excel and LibreOffice in every locale); `'locale'` writes
-  the numeric short date of `Intl.DateTimeFormat(locale)` (plus ` HH:mm:ss`). Invalid dates → empty
-  cell. Untyped `Date` cells keep `toISOString()`.
+  the numeric short date of `Intl.DateTimeFormat(locale)` (plus ` HH:mm:ss`, 24 h). Invalid dates →
+  empty cell; years before 1000 are not zero-padded; an unknown `timeZone` throws a `RangeError`.
+  Untyped `Date` cells keep `toISOString()`.
 - **Delimiter detection (ADR 20).** For `,` `;` `\t` `|`, count occurrences outside quotes per
   record over the first 10 records (at most 64 KiB). The candidate with a non-zero count equal on
   the most records wins; ties → higher count → order `;` `,` `\t` `|`. No candidate → `,`.
