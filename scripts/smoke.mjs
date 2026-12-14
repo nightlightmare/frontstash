@@ -45,17 +45,21 @@ const csv = (m) => {
     ['1', '2'],
   ])
 }
-const download = (m) => {
+const download = async (m) => {
   assert.equal(m.sanitizeFilename('CON.txt'), '_CON.txt')
   // No DOM: downloads are no-ops and must not throw.
+  // The warning is synchronous; the clipboard result is awaited after console.warn is restored.
   const warn = console.warn
   console.warn = () => {}
+  let copied
   try {
     m.downloadFile('x', 'a.txt')
     m.downloadURL('/a')
+    copied = m.copyToClipboard('x')
   } finally {
     console.warn = warn
   }
+  assert.equal(await copied, false)
 }
 
 const migrate = (old) => ({ n: old.n + 1 })
@@ -112,7 +116,7 @@ const storage = async (m) => {
 const checks = {
   '.': async (m) => {
     csv(m)
-    download(m)
+    await download(m)
     await storage(m)
     assert.equal(new m.StashError('quota', 'full').code, 'quota')
   },

@@ -52,6 +52,15 @@ describe('SSR (plain Node, no DOM)', () => {
     expect(createObjectURL).not.toHaveBeenCalled()
   })
 
+  it('resolves copyToClipboard to false with a dev warning', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { copyToClipboard } = await import('../src/download/index')
+    await expect(copyToClipboard('x')).resolves.toBe(false)
+    await expect(copyToClipboard(new Blob(['x']))).resolves.toBe(false)
+    expect(warn).toHaveBeenCalledTimes(2)
+    expect(warn).toHaveBeenCalledWith('[frontstash] clipboard skipped: no DOM')
+  })
+
   it('runs createStore in memory and reports storage as unavailable', async () => {
     const { createStore, isStorageAvailable } = await import('../src/storage/index')
     expect(isStorageAvailable('local')).toBe(false)
