@@ -10,7 +10,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { toCSV } from '../../dist/csv.js'
-import { CASES, checkWorkbook, columns, filterOptions, rows } from './cases.mjs'
+import { CASES, checkWorkbook, columns, filterOptions, rows, timeZone } from './cases.mjs'
 
 const args = process.argv.slice(2)
 const csvOnly = args.includes('--csv-only')
@@ -24,7 +24,7 @@ for (const c of CASES) {
   for (const [name, injectionGuard] of Object.entries(files))
     writeFileSync(
       join(out, `${name}.csv`),
-      toCSV(rows, { columns, locale: c.locale, injectionGuard }),
+      toCSV(rows, { columns, locale: c.locale, injectionGuard, timeZone }),
     )
   if (csvOnly) continue
 
