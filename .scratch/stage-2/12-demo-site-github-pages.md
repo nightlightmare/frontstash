@@ -25,8 +25,8 @@ A demo site mirroring llmmend's playground setup.
     corrupt-data demo (edit the raw key), async store with a Blob once 03 is released.
   - **Download**: `downloadJSON`, sanitized names; ZIP, streaming save and clipboard as those
     slices are released.
-  Sections for stage 2 features that are not released when this lands are left out and tracked
-  in a follow-up issue.
+    Sections for stage 2 features that are not released when this lands are left out and tracked
+    in a follow-up issue.
 - Optional GoatCounter: `GOATCOUNTER` env (validated `[a-z0-9-]+`) adds the cookie-free counter
   and a one-line notice; nothing without it.
 - `.github/workflows/pages.yml`: on push to `main` and `workflow_dispatch`; build job

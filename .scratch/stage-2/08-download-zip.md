@@ -16,7 +16,7 @@ Part of #6. Spec: `docs/spec.md` §4.3 "Stage 2 additions"; ADRs 22, 23; design 
 
 ## Acceptance criteria
 
-- [ ] Unit tests: header bytes for a known fixture, names (`../a`, `a\\b`, `/x`, `CON`, unicode),
+- [ ] Unit tests: header bytes for a known fixture, names (`../a`, `a\b`, `/x`, `CON`, unicode),
       duplicates, timestamps (pre-1980, File), stored vs deflated choice, missing
       `CompressionStream`, limits (mocked counts), abort before start and between entries
       (rejects with `signal.reason`, no download).
