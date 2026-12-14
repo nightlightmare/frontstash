@@ -40,3 +40,28 @@ either option is switched on or off later, and encryption must never fall back t
 - Treating plaintext records as corrupt once encryption is on: loses data on adoption; integrity
   against someone who can write the disk is outside the threat model.
 - A separate `decrypt_failed` error code: suggests a distinction GCM cannot make.
+
+## Amendment: compression implementation (#19)
+
+Date: 2026-12-14
+
+- **Codec records always carry `c`**, `0` when the value was stored uncompressed (below `minSize`
+  or without `CompressionStream`). A record without `c` holds the value itself, so a plain record
+  whose value happens to be a `Uint8Array` is never mistaken for encoded bytes.
+- **Decoding is always on.** Every async store decodes a record that has `c`, whatever its own
+  `compress` option, using its `deserialize` (default typed JSON). Turning `compress` off keeps
+  compressed records readable; they are rewritten in the store's current form on their next write.
+- **`serialize`/`deserialize` in `createAsyncStore` work on the value, not on the envelope** (the
+  envelope stays a structured clone), and are only used for codec records.
+- **`CompressionStream` without `'deflate-raw'`** (Chrome 80–102) counts as missing: the value is
+  stored uncompressed with the flag clear.
+- **Unknown flag bits are corrupt.** Until encryption lands, a record with flag `2` reads as
+  corrupt; the encryption change replaces this check.
+- **Size budgets.** `{ createAsyncStore }` measured 3.03 kB (limit 2.8 kB), the full
+  `frontstash/storage` 4.58 kB (4.35 kB) and the root 6.92 kB (6.75 kB). About 0.27 kB of the
+  0.53 kB increase is the typed JSON serializer, which the async store did not need before and
+  now needs even without `compress` because any record can be a codec record; the codec itself is
+  about 0.25 kB. Reading through `Response#text()` instead of `TextDecoder` and shorter error
+  messages saved ~15 B; nothing else reached the 0.23 kB needed without dropping specified
+  behaviour (the binary value check, the self-describing flags, the typed default). The limits
+  move to **3.1 kB**, **4.65 kB** and **7 kB**. Encryption (05) will need its own increase.

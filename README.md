@@ -225,14 +225,15 @@ store.backend // 'local' | 'session' | 'memory' | 'custom': the storage actually
 
 Every `Store` method returns a Promise of the same result; `subscribe` stays synchronous and
 `backend` is a `Promise<'indexeddb' | 'memory'>`. Options are those of `createStore` without custom
-backends and serializers, plus:
+backends (`serialize`/`deserialize` only apply with `compress`, see below), plus:
 
-| Option     | Default        | Meaning                                                                      |
-| ---------- | -------------- | ---------------------------------------------------------------------------- |
-| `backend`  | `'indexeddb'`  | `'indexeddb'` or `'memory'` (a private in-memory map)                        |
-| `database` | `'frontstash'` | IndexedDB database name; stores of all namespaces share it                   |
-| `fallback` | `'memory'`     | used when IndexedDB is unavailable; `'none'` makes writes resolve to `false` |
-| `schema`   | none           | as in `createStore`, and asynchronous validators are awaited                 |
+| Option     | Default        | Meaning                                                                        |
+| ---------- | -------------- | ------------------------------------------------------------------------------ |
+| `backend`  | `'indexeddb'`  | `'indexeddb'` or `'memory'` (a private in-memory map)                          |
+| `database` | `'frontstash'` | IndexedDB database name; stores of all namespaces share it                     |
+| `fallback` | `'memory'`     | used when IndexedDB is unavailable; `'none'` makes writes resolve to `false`   |
+| `schema`   | none           | as in `createStore`, and asynchronous validators are awaited                   |
+| `compress` | `false`        | `true` or `{ minSize }`: deflate-raw values of at least `minSize` bytes (1024) |
 
 - **Layout:** one database (version 1) with one object store `kv`; keys are `"namespace:key"` and
   values the envelope `{ v, e?, a?, d }` as a structured clone, so `d` is your value itself.
@@ -249,6 +250,20 @@ backends and serializers, plus:
 - **`subscribe`** fires for changes made by any store of this tab on the same database, and for
   other tabs through `BroadcastChannel('frontstash:<database>')`, listened to only while there are
   subscriptions. Memory stores do not sync.
+- **Compression** (`compress`) pays off for text and JSON of about 1 KB and more (lists, drafts,
+  cached API responses): values are serialized (`serialize`, default typed JSON as in
+  `createStore`), encoded as UTF-8 and, from `minSize` bytes (default 1024), compressed with
+  `deflate-raw` through `CompressionStream`; the record then holds bytes and a flag. Smaller values
+  are stored as uncompressed bytes. Without `CompressionStream` (or its `'deflate-raw'` format)
+  values are stored uncompressed; a compressed record read where `DecompressionStream` is missing
+  is corrupt. Records are decoded by their own flags, so switching `compress` on or off keeps
+  existing data readable. **Blobs are not supported:** a top-level `Blob`, `ArrayBuffer` or typed
+  array rejects `set` with a `TypeError`, and nested ones would be lost by JSON, so keep binary
+  data in a store without `compress` (it is compressed already in most formats anyway).
+
+  ```ts
+  const cache = createAsyncStore<{ feed: Post[] }>({ namespace: 'cache', compress: true })
+  ```
 
 ### `frontstash/csv`
 
@@ -390,7 +405,7 @@ prefs().set('theme', 'dark', { ttl: '30d' })
 | Import                                        | min+gzip |
 | --------------------------------------------- | -------- |
 | `frontstash/storage` (`createStore`)          | < 2.2 kB |
-| `frontstash/storage` (`createAsyncStore`)     | < 2.8 kB |
+| `frontstash/storage` (`createAsyncStore`)     | < 3.1 kB |
 | `frontstash/storage` (`cookieStorage`)        | < 0.5 kB |
 | `frontstash/csv`                              | < 1.2 kB |
 | `frontstash/storage`                          | < 2.2 kB |

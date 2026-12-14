@@ -139,13 +139,13 @@
       "name": "frontstash/storage { createAsyncStore }",
       "path": "dist/storage.js",
       "import": "{ createAsyncStore }",
-      "limit": "2.8 kB",
+      "limit": "3.1 kB",
       "gzip": true
     },
     {
       "name": "frontstash/storage",
       "path": "dist/storage.js",
-      "limit": "4.35 kB",
+      "limit": "4.65 kB",
       "gzip": true
     },
     {
@@ -184,7 +184,7 @@
     {
       "name": "frontstash",
       "path": "dist/index.js",
-      "limit": "6.75 kB",
+      "limit": "7 kB",
       "gzip": true
     }
   ],
