@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cookieStorage } from '../../src/storage/cookie'
 import { createStore } from '../../src/storage/store'
@@ -89,8 +89,8 @@ describe('cookieStorage in the browser', () => {
   it('is Secure by default on https pages', () => {
     limit = -1
     vi.spyOn(document, 'location', 'get').mockReturnValue({ protocol: 'https:' } as Location)
-    expect(() => cookieStorage().setItem('k', 'v')).toThrow()
-    expect(() => cookieStorage({ secure: false }).setItem('k', 'v')).toThrow()
+    expect(() => cookieStorage().setItem('k', 'v')).toThrow('k')
+    expect(() => cookieStorage({ secure: false }).setItem('k', 'v')).toThrow('k')
     expect(writes).toEqual([
       'k=v;Max-Age=34560000;Path=/;SameSite=lax;Secure',
       'k=v;Max-Age=34560000;Path=/;SameSite=lax',
@@ -141,7 +141,7 @@ describe('cookieStorage in the browser', () => {
   })
 
   it('touches nothing at creation', () => {
-    const get = vi.fn(() => '')
+    const get = vi.fn<() => string>(() => '')
     Object.defineProperty(document, 'cookie', { configurable: true, get, set: get })
     cookieStorage()
     cookieStorage({ cookie: 'a=1' })
@@ -193,7 +193,7 @@ describe('cookieStorage as a store backend', () => {
     expect(store.set('tags', new Set(['a b', 'é;=']))).toBe(true)
     expect(store.get('at')).toEqual(new Date(0))
     expect(store.get('tags')).toEqual(new Set(['a b', 'é;=']))
-    expect(store.keys().sort()).toEqual(['at', 'tags'])
+    expect(new Set(store.keys())).toEqual(new Set(['at', 'tags']))
     expect(store.backend).toBe('custom')
     store.clear()
     expect(document.cookie).toBe('')
