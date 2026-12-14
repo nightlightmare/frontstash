@@ -135,7 +135,8 @@ function cookieStorage(opts?: CookieOptions): StorageLike;
   (`frontstash:<database>:<ns:key>`), or a per-key in-tab queue without `navigator.locks`; `fn` is
   synchronous. Unavailable IndexedDB (missing, error, open blocked > 3 s) → `onError('unavailable')`
   and a memory fallback of `structuredClone`d envelopes. Other tabs are notified through
-  `BroadcastChannel('frontstash:<database>')`. TTL, versions, migrations, quota policies and
+  `BroadcastChannel('frontstash:<database>')` (posted through the tab's own receiving channel when
+  one is open, so a tab never hears its own writes as `'other-tab'`). TTL, versions, migrations, quota policies and
   `subscribe` semantics match `createStore`. `backend` is a Promise because the database is
   opened lazily.
 - **Codecs (ADR 18).** With `compress` or `encrypt`, `d` becomes `Uint8Array`:

@@ -11,6 +11,7 @@
     "download",
     "excel",
     "export",
+    "indexeddb",
     "localstorage",
     "sessionstorage",
     "ssr",
@@ -106,6 +107,7 @@
     "@types/node": "^26.6.12",
     "@types/papaparse": "^5.5.2",
     "@vitest/coverage-v8": "^5.0.5",
+    "fake-indexeddb": "^6.2.9",
     "fast-check": "^4.10.2",
     "happy-dom": "^21.0.4",
     "oxfmt": "^0.74.0",
@@ -134,9 +136,16 @@
       "gzip": true
     },
     {
+      "name": "frontstash/storage { createAsyncStore }",
+      "path": "dist/storage.js",
+      "import": "{ createAsyncStore }",
+      "limit": "2.8 kB",
+      "gzip": true
+    },
+    {
       "name": "frontstash/storage",
       "path": "dist/storage.js",
-      "limit": "2.65 kB",
+      "limit": "4.35 kB",
       "gzip": true
     },
     {
@@ -175,7 +184,7 @@
     {
       "name": "frontstash",
       "path": "dist/index.js",
-      "limit": "5.05 kB",
+      "limit": "6.75 kB",
       "gzip": true
     }
   ],

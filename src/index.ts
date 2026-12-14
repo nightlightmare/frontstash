@@ -19,8 +19,11 @@ export {
 export { StashError, type StashErrorCode } from './shared/errors'
 export {
   cookieStorage,
+  createAsyncStore,
   createStore,
   isStorageAvailable,
+  type AsyncStore,
+  type AsyncStoreOptions,
   type Backend,
   type CookieOptions,
   type StandardSchemaV1,

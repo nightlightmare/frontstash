@@ -68,6 +68,39 @@ prefs.get('theme') // 'light' | 'dark' | undefined; a hand-edited 'blue' reads a
 - Namespaced: `clear()` only touches your own keys
 - Works during SSR (falls back to memory)
 
+## Large data: IndexedDB
+
+`localStorage` holds ~5 MB of strings. For files, big lists or offline drafts, `createAsyncStore`
+offers the same API over IndexedDB, with Promises:
+
+```ts
+import { createAsyncStore } from 'frontstash/storage'
+
+const files = createAsyncStore<{ avatar: Blob; drafts: Map<string, string>; visits: number }>({
+  namespace: 'myapp',
+})
+
+await files.set('avatar', blob, { ttl: '30d' }) // Blobs, Files, ArrayBuffers are stored as they are
+await files.get('avatar') // Blob | undefined
+await files.update('visits', (n = 0) => n + 1) // atomic, even across tabs
+files.subscribe('drafts', (d, source) => render(d)) // 'local' | 'other-tab'
+await files.backend // 'indexeddb', or 'memory' when IndexedDB is unavailable
+```
+
+- Values are stored as structured clones: `Blob`, `File`, `ArrayBuffer`, typed arrays, `Date`,
+  `Map`, `Set`, `BigInt` come back as they went in, without serializing
+- TTL, versions and migrations, schemas (async validators too), quota policies and namespaces work
+  as in `createStore`
+- `update` runs under a [Web Lock](https://developer.mozilla.org/docs/Web/API/Web_Locks_API), so
+  increments from two tabs are never lost
+- Opens lazily; private modes, sandboxed iframes and the server fall back to memory
+
+Browsers may evict IndexedDB data of sites the user rarely visits. To ask for durable storage:
+
+```ts
+if (await navigator.storage?.persist?.()) console.log('stored data will not be evicted')
+```
+
 ## CSV that Excel actually understands
 
 ```ts
@@ -136,7 +169,7 @@ Object URLs are revoked at the right moment (not too early for Safari, never lea
 
 | Import                | Functions                                                                        |
 | --------------------- | -------------------------------------------------------------------------------- |
-| `frontstash/storage`  | `createStore`, `isStorageAvailable`, `cookieStorage`                             |
+| `frontstash/storage`  | `createStore`, `createAsyncStore`, `isStorageAvailable`, `cookieStorage`         |
 | `frontstash/csv`      | `toCSV`, `toCSVStream`, `escapeCsvCell`                                          |
 | `frontstash/storage`  | `createStore`, `isStorageAvailable`                                              |
 | `frontstash/csv`      | `toCSV`, `toCSVStream`, `escapeCsvCell`, `parseCSV`                              |
@@ -147,6 +180,7 @@ Object URLs are revoked at the right moment (not too early for Safari, never lea
 
 ```ts
 createStore<S extends Record<string, unknown>>(opts: StoreOptions<S>): Store<S>
+createAsyncStore<S extends Record<string, unknown>>(opts: AsyncStoreOptions<S>): AsyncStore<S> // see below
 isStorageAvailable(kind: 'local' | 'session'): boolean
 cookieStorage(opts?: CookieOptions): StorageLike // a backend over cookies, see "Cookies for SSR"
 ```
@@ -186,6 +220,35 @@ store.backend // 'local' | 'session' | 'memory' | 'custom': the storage actually
 - **Migrations.** When `version` goes up, each older record is passed to `migrate` once, as `{ [key]: oldValue }`, together with its version. Return the store keys to save with the new version: the same key to transform it, another key to rename it, `old` to keep it, or `undefined` to delete it. All older records of the namespace are migrated on the store's first use; ones written later by a tab on the old version are migrated when read. If `migrate` throws, `onError(migration_failed)` fires, the record reads as missing and stays in place. Without `migrate`, older records are discarded.
 - **`subscribe`** fires after every successful `set`, `update`, `remove`, `clear` and LRU eviction made by any store of this tab on the same storage (`'local'`), and on `storage` events from other tabs (`'other-tab'`; Web Storage only). The callback gets the value as `get` returns it (`undefined` once removed). Expiry and migrations do not notify. A throwing callback does not affect the write or other subscribers.
 - **Full quota** (`QuotaExceededError`, `code 22`, `NS_ERROR_DOM_QUOTA_REACHED`): expired entries of the namespace are evicted and the write is retried; with `'evict-lru'` the least recently used entries go next (last use is recorded on write and refreshed by `get` at most once a minute per key, so reads do not cause a write and a cross-tab `storage` event each time). If it still does not fit, `onError(quota)` fires and `set` returns `false`. Only `'throw'` makes `set` throw.
+
+#### `createAsyncStore` (IndexedDB)
+
+Every `Store` method returns a Promise of the same result; `subscribe` stays synchronous and
+`backend` is a `Promise<'indexeddb' | 'memory'>`. Options are those of `createStore` without custom
+backends and serializers, plus:
+
+| Option     | Default        | Meaning                                                                      |
+| ---------- | -------------- | ---------------------------------------------------------------------------- |
+| `backend`  | `'indexeddb'`  | `'indexeddb'` or `'memory'` (a private in-memory map)                        |
+| `database` | `'frontstash'` | IndexedDB database name; stores of all namespaces share it                   |
+| `fallback` | `'memory'`     | used when IndexedDB is unavailable; `'none'` makes writes resolve to `false` |
+| `schema`   | none           | as in `createStore`, and asynchronous validators are awaited                 |
+
+- **Layout:** one database (version 1) with one object store `kv`; keys are `"namespace:key"` and
+  values the envelope `{ v, e?, a?, d }` as a structured clone, so `d` is your value itself.
+- **Clone errors:** a value IndexedDB cannot clone (a function, a symbol, a DOM node) rejects `set`
+  and `update` with the browser's `DataCloneError`. Everything else that goes wrong (a full disk, a
+  lost connection) is reported through `onError` and never rejects.
+- **`update`** reads, calls `fn` and writes under the Web Lock
+  `frontstash:<database>:<namespace>:<key>` (in-tab queue without Web Locks); `fn` must be
+  synchronous.
+- **Availability:** the database is opened on the first call. No `indexedDB` (server, some
+  embedded browsers), an open error, a `SecurityError`, or an open blocked for more than 3 s
+  triggers `onError(unavailable)` and a private in-memory fallback that also stores structured
+  clones. A connection the browser closes (Safari in background tabs) is reopened on the next call.
+- **`subscribe`** fires for changes made by any store of this tab on the same database, and for
+  other tabs through `BroadcastChannel('frontstash:<database>')`, listened to only while there are
+  subscriptions. Memory stores do not sync.
 
 ### `frontstash/csv`
 
@@ -327,6 +390,7 @@ prefs().set('theme', 'dark', { ttl: '30d' })
 | Import                                        | min+gzip |
 | --------------------------------------------- | -------- |
 | `frontstash/storage` (`createStore`)          | < 2.2 kB |
+| `frontstash/storage` (`createAsyncStore`)     | < 2.8 kB |
 | `frontstash/storage` (`cookieStorage`)        | < 0.5 kB |
 | `frontstash/csv`                              | < 1.2 kB |
 | `frontstash/storage`                          | < 2.2 kB |
