@@ -1,4 +1,14 @@
-export { escapeCsvCell, toCSV, toCSVStream, type Column, type CsvOptions } from './csv/index'
+export {
+  escapeCsvCell,
+  parseCSV,
+  toCSV,
+  toCSVStream,
+  type Column,
+  type CsvOptions,
+  type ParseDelimiter,
+  type ParseOptions,
+  type ParseResult,
+} from './csv/index'
 export {
   downloadCSV,
   downloadFile,
