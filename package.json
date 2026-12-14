@@ -156,7 +156,7 @@
     {
       "name": "frontstash/csv",
       "path": "dist/csv.js",
-      "limit": "1.9 kB",
+      "limit": "2.1 kB",
       "gzip": true
     },
     {
@@ -175,7 +175,7 @@
     {
       "name": "frontstash",
       "path": "dist/index.js",
-      "limit": "4.4 kB",
+      "limit": "5.05 kB",
       "gzip": true
     }
   ],

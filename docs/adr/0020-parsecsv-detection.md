@@ -39,3 +39,9 @@ Clarifications made while implementing, all within the decision above:
 - Invalid UTF-8 without any byte `0xC0–0xFF` (so no 30% to speak of) is `windows-1252`.
 - `encoding` in the result is the decoder's canonical name (`TextDecoder#encoding`), so an
   explicit `'cp1251'` reports `'windows-1251'` and `'latin1'` reports `'windows-1252'`.
+
+## Size note (merging after typed columns and `cookieStorage`)
+
+On top of typed CSV columns (ADR 21) and `cookieStorage` (ADR 19), the full `frontstash/csv`
+subpath measures 2.01 kB and the root 4.94 kB, so their limits are 2.1 kB and 5.05 kB. The writer
+and `{ parseCSV }` entries keep their own limits.
