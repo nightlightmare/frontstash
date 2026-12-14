@@ -1,10 +1,14 @@
 # 🗄️ frontstash
 
 [![npm](https://img.shields.io/npm/v/frontstash)](https://www.npmjs.com/package/frontstash)
-[![bundle size](https://img.shields.io/bundlephobia/minzip/frontstash)](https://bundlephobia.com/package/frontstash)
+[![downloads](https://img.shields.io/npm/dm/frontstash)](https://www.npmjs.com/package/frontstash)
+[![GitHub stars](https://img.shields.io/github/stars/nightlightmare/frontstash)](https://github.com/nightlightmare/frontstash/stargazers)
+[![bundle size](https://img.shields.io/bundlejs/size/frontstash)](https://bundlejs.com/?q=frontstash)
 [![CI](https://github.com/nightlightmare/frontstash/actions/workflows/ci.yml/badge.svg)](https://github.com/nightlightmare/frontstash/actions/workflows/ci.yml)
-[![license](https://img.shields.io/npm/l/frontstash)](./LICENSE)
-![zero deps](https://img.shields.io/badge/dependencies-0-brightgreen)
+[![coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fnightlightmare%2Ffrontstash%2Fbadges%2Fcoverage.json)](https://github.com/nightlightmare/frontstash/actions/workflows/ci.yml)
+[![provenance](https://img.shields.io/badge/npm-provenance-blue)](https://www.npmjs.com/package/frontstash#provenance)
+[![zero deps](https://img.shields.io/badge/dependencies-0-brightgreen)](https://www.npmjs.com/package/frontstash?activeTab=dependencies)
+[![license](https://img.shields.io/npm/l/frontstash)](https://github.com/nightlightmare/frontstash/blob/main/LICENSE)
 
 **Store it, export it, download it.** Typed browser storage that never crashes your app, CSV that opens correctly in Excel in any locale, and one-line file downloads that clean up after themselves. Zero dependencies, SSR-safe, tree-shakable.
 
