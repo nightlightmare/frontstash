@@ -60,7 +60,7 @@ const download = (m) => {
 
 const migrate = (old) => ({ n: old.n + 1 })
 
-const storage = (m) => {
+const storage = async (m) => {
   // No window here: storage is unavailable and stores fall back to memory.
   assert.equal(m.isStorageAvailable('local'), false)
   const store = m.createStore({ namespace: 'smoke' })
@@ -97,14 +97,23 @@ const storage = (m) => {
   assert.equal(ck.get('t'), 'dark')
   assert.equal(ck.set('t', 'light'), false)
   assert.equal(m.cookieStorage().length, 0)
+  // Stage 2: no IndexedDB on the server, so the async store runs on structured clones in memory.
+  const codes = []
+  const db = m.createAsyncStore({ namespace: 'smoke', onError: (e) => codes.push(e.code) })
+  assert.equal(await db.set('a', { at, m: new Map([[1n, 1]]) }, { ttl: '1h' }), true)
+  assert.deepEqual(await db.get('a'), { at, m: new Map([[1n, 1]]) })
+  assert.equal(await db.update('n', (n = 0) => n + 1), true)
+  assert.deepEqual(new Set(await db.keys()), new Set(['a', 'n']))
+  assert.equal(await db.backend, 'memory')
+  assert.deepEqual(codes, ['unavailable'])
 }
 
 // One check per subpath; keep in sync with `exports`.
 const checks = {
-  '.': (m) => {
+  '.': async (m) => {
     csv(m)
     download(m)
-    storage(m)
+    await storage(m)
     assert.equal(new m.StashError('quota', 'full').code, 'quota')
   },
   './storage': storage,
@@ -116,11 +125,12 @@ const targets = Object.entries(pkg.exports).filter(([subpath]) => subpath !== '.
 const loaded = await Promise.all(
   targets.map(([, target]) => import(new URL(`../${target.import.default}`, import.meta.url).href)),
 )
-targets.forEach(([subpath, target], i) => {
-  const check = checks[subpath]
-  assert.ok(check, `no smoke check for "${subpath}"`)
-  check(loaded[i])
-  check(require(`../${target.require.default}`))
-})
+await Promise.all(
+  targets.flatMap(([subpath, target], i) => {
+    const check = checks[subpath]
+    assert.ok(check, `no smoke check for "${subpath}"`)
+    return [check(loaded[i]), check(require(`../${target.require.default}`))]
+  }),
+)
 
 console.log(`smoke ok: ${Object.keys(checks).join(', ')}`)
