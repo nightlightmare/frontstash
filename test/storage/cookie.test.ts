@@ -61,7 +61,7 @@ describe('cookieStorage in the browser', () => {
   })
 
   it('writes the default attributes', () => {
-        const s = cookieStorage()
+    const s = cookieStorage()
     s.setItem('app:k', 'v')
     s.removeItem('app:k')
     expect(writes).toEqual([
@@ -71,7 +71,7 @@ describe('cookieStorage in the browser', () => {
   })
 
   it('writes the given attributes', () => {
-        const s = cookieStorage({
+    const s = cookieStorage({
       maxAge: 60,
       path: '/',
       domain: 'localhost',

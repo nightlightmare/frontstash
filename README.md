@@ -119,7 +119,7 @@ Object URLs are revoked at the right moment (not too early for Safari, never lea
 
 | Import                | Functions                                                                        |
 | --------------------- | -------------------------------------------------------------------------------- |
-| `frontstash/storage`  | `createStore`, `isStorageAvailable`                                              |
+| `frontstash/storage`  | `createStore`, `isStorageAvailable`, `cookieStorage`                             |
 | `frontstash/csv`      | `toCSV`, `toCSVStream`, `escapeCsvCell`                                          |
 | `frontstash/download` | `downloadFile`, `downloadJSON`, `downloadCSV`, `downloadURL`, `sanitizeFilename` |
 | `frontstash`          | everything above, plus `StashError`                                              |
@@ -129,6 +129,7 @@ Object URLs are revoked at the right moment (not too early for Safari, never lea
 ```ts
 createStore<S extends Record<string, unknown>>(opts: StoreOptions<S>): Store<S>
 isStorageAvailable(kind: 'local' | 'session'): boolean
+cookieStorage(opts?: CookieOptions): StorageLike // a backend over cookies, see "Cookies for SSR"
 ```
 
 | Option            | Default           | Meaning                                                                                                |
@@ -235,11 +236,66 @@ export function Theme() {
 }
 ```
 
+### Cookies for SSR
+
+The server cannot read `localStorage`. For the few values it needs while rendering (theme, locale,
+a dismissed banner), store them in cookies with `cookieStorage()`: the browser writes them, every
+request carries them, and the server reads the same typed values through a read-only snapshot of the
+`Cookie` header.
+
+```ts
+// prefs.ts: shared by the client and the server
+import { cookieStorage, createStore } from 'frontstash/storage'
+
+type Prefs = { theme: 'light' | 'dark' }
+
+// No `cookie`: reads and writes `document.cookie` (and is an empty snapshot on the server).
+export const prefs = (cookie?: string) =>
+  createStore<Prefs>({ namespace: 'prefs', backend: cookieStorage({ cookie }) })
+```
+
+```tsx
+// app/layout.tsx (Next.js app router, server component)
+import { cookies } from 'next/headers'
+import { prefs } from './prefs'
+
+export default async function Layout({ children }: { children: React.ReactNode }) {
+  const theme = prefs((await cookies()).toString()).get('theme', 'light')
+  return (
+    <html lang="en" data-theme={theme}>
+      <body>{children}</body>
+    </html>
+  )
+}
+```
+
+```ts
+// in the browser
+prefs().set('theme', 'dark', { ttl: '30d' })
+```
+
+| Option     | Default               | Meaning                                                                 |
+| ---------- | --------------------- | ----------------------------------------------------------------------- |
+| `cookie`   | none                  | a `Cookie` header: makes the storage a read-only snapshot (server side) |
+| `maxAge`   | `34560000` (400 days) | cookie lifetime in seconds; keep it ≥ your longest TTL                  |
+| `path`     | `'/'`                 | cookie `Path`                                                           |
+| `domain`   | none                  | cookie `Domain`                                                         |
+| `sameSite` | `'lax'`               | `'lax'`, `'strict'` or `'none'` (`'none'` needs `secure`)               |
+| `secure`   | `true` on `https:`    | cookie `Secure`                                                         |
+
+- **4 KB per cookie.** Each key is one cookie; names and values are `encodeURIComponent`ed, so the JSON envelope grows (`{"` becomes `%7B%22`) and roughly 1.5 KB of JSON is a safe size. Browsers drop a larger cookie silently; the store reads it back, so `set` returns `false` with `onError(quota)` after evicting expired entries, as with a full `localStorage`.
+- **Sent with every request** to the cookie's path and domain: keep values small and few.
+- **No secrets.** Cookies written from scripts cannot be `HttpOnly`, so any script on the page can read them.
+- **`maxAge` ≥ the longest TTL.** The TTL lives in the envelope and the cookie's own expiry is `maxAge`; a cookie that expires earlier is simply gone. Browsers cap it at about 400 days.
+- **On the server** the snapshot only reads: `set` returns `false` with `onError(unavailable)`, and `remove`/`clear` do nothing (setting `Set-Cookie` is up to your framework). Without `cookie` and without `document` it is empty.
+- **Change events:** cookies have none, so `subscribe` only sees writes made in this tab.
+
 ## Size
 
 | Import                                        | min+gzip |
 | --------------------------------------------- | -------- |
-| `frontstash/storage`                          | < 2.2 kB |
+| `frontstash/storage` (`createStore`)          | < 2.2 kB |
+| `frontstash/storage` (`cookieStorage`)        | < 0.5 kB |
 | `frontstash/csv`                              | < 1.2 kB |
 | `frontstash/download` (without `downloadCSV`) | < 0.6 kB |
 

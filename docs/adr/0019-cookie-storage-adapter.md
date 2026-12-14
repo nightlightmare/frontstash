@@ -21,6 +21,13 @@ no change events. The server only sees the `Cookie` request header.
 - A write the browser dropped is detected by reading back and thrown as a `QuotaExceededError`, so
   the store's quota policy and `set() === false` apply. Writes to a snapshot throw, so `set`
   returns `false` with `onError('unavailable')`.
+- On a snapshot (a `cookie` header given, or no `document`) `removeItem` does nothing: the server
+  cannot delete the browser's cookies, and the store calls `removeItem` while reading (expired
+  entries, records a migration drops), so a throw would make `get` throw on the server. Expired
+  entries still read as missing. (Amended during implementation; the first draft threw a
+  `TypeError` from `removeItem` too.)
+- The read-back compares loosely (`!=`), so a non-string value passed to `setItem` (Web Storage
+  stringifies it) is not mistaken for a dropped write.
 - No cross-tab events (cookies have none in every browser); only the local bus notifies.
 - The envelope's `e` is the TTL; cookie expiry is `maxAge`. The README says to keep
   `maxAge` ≥ the longest TTL, values small (they travel with every request) and secrets out

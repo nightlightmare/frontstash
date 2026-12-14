@@ -55,7 +55,10 @@ test('a cookie the browser drops: set returns false with quota', async ({ page }
 test('remove and clear delete the cookies', async ({ page, context }) => {
   await page.evaluate(() => {
     const { cookieStorage, createStore } = window.frontstash
-    const store = createStore<Record<string, number>>({ namespace: 'app', backend: cookieStorage() })
+    const store = createStore<Record<string, number>>({
+      namespace: 'app',
+      backend: cookieStorage(),
+    })
     store.set('a', 1)
     store.set('b', 2)
     store.set('c', 3)

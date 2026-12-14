@@ -438,7 +438,8 @@ Facts looked up for this pass (2026-12-14):
   Cookie names and values are `encodeURIComponent`ed (`:` is not a token character).
   A write that the browser drops (over ~4 KB) is detected by reading back and thrown as a
   `QuotaExceededError` so the store's quota policy applies. Writes on a snapshot throw, so the
-  store reports `unavailable` and `set` returns `false`. Cookies have no change events: only the
+  store reports `unavailable` and `set` returns `false`; `removeItem` on a snapshot is a no-op
+  (amended in ADR 19: the store removes expired entries while reading). Cookies have no change events: only the
   local bus notifies. `store.backend` is `'custom'`.
 - **Why:** the same store and envelope on both sides is the whole feature: the browser writes, the
   server reads the same typed value during SSR. Writing `Set-Cookie` on the server is framework

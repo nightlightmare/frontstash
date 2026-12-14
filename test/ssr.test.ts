@@ -75,7 +75,9 @@ describe('SSR (plain Node, no DOM)', () => {
     const codes: string[] = []
     const store = createStore<{ theme: string }>({
       namespace: 'app',
-      backend: cookieStorage({ cookie: 'x=1; app%3Atheme=%7B%22v%22%3A1%2C%22d%22%3A%22dark%22%7D' }),
+      backend: cookieStorage({
+        cookie: 'x=1; app%3Atheme=%7B%22v%22%3A1%2C%22d%22%3A%22dark%22%7D',
+      }),
       onError: (e) => codes.push(e.code),
     })
     expect(store.get('theme')).toBe('dark')
