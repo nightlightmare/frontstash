@@ -52,7 +52,9 @@ test('values persist across a reload', async ({ page }) => {
   })
 })
 
-test('a Blob is stored natively', async ({ page }) => {
+test('a Blob is stored natively', async ({ page, browserName }) => {
+  // Playwright's WebKit contexts are ephemeral, and ephemeral WebKit IndexedDB cannot hold a Blob.
+  test.skip(browserName === 'webkit', 'Blob in ephemeral WebKit IndexedDB')
   await open(page)
   await page.evaluate(async () => {
     const store = window.frontstash.createAsyncStore<{ file: Blob }>({ namespace: 'app' })

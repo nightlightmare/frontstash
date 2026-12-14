@@ -255,17 +255,21 @@ describe('createAsyncStore: update', () => {
     expect(await raw('app:count')).toEqual({ v: 1, d: 1 })
   })
 
-  it('loses no increment under concurrent calls (Web Locks)', async () => {
-    const request = vi.spyOn(navigator.locks, 'request')
-    const a = createAsyncStore<Schema>({ namespace: 'app' })
-    const b = createAsyncStore<Schema>({ namespace: 'app' })
-    const results = await Promise.all(
-      Array.from({ length: 20 }, (_, i) => (i % 2 ? a : b).update('count', inc)),
-    )
-    expect(results.every(Boolean)).toBe(true)
-    expect(await a.get('count')).toBe(20)
-    expect(request).toHaveBeenCalledWith('frontstash:frontstash:app:count', expect.any(Function))
-  })
+  // Node has `navigator.locks` from version 24 on.
+  it.skipIf(!globalThis.navigator?.locks)(
+    'loses no increment under concurrent calls (Web Locks)',
+    async () => {
+      const request = vi.spyOn(navigator.locks, 'request')
+      const a = createAsyncStore<Schema>({ namespace: 'app' })
+      const b = createAsyncStore<Schema>({ namespace: 'app' })
+      const results = await Promise.all(
+        Array.from({ length: 20 }, (_, i) => (i % 2 ? a : b).update('count', inc)),
+      )
+      expect(results.every(Boolean)).toBe(true)
+      expect(await a.get('count')).toBe(20)
+      expect(request).toHaveBeenCalledWith('frontstash:frontstash:app:count', expect.any(Function))
+    },
+  )
 
   it('loses no increment under concurrent calls without Web Locks (in-tab queue)', async () => {
     vi.stubGlobal('navigator', {})
@@ -348,7 +352,9 @@ describe('createAsyncStore: structured clone values', () => {
     expect(out.blob).toBeInstanceOf(Blob)
     expect(out.blob.type).toBe('text/plain')
     expect(await out.blob.text()).toBe('hello')
-    expect(out.file).toBeInstanceOf(File)
+    // Node before 24 clones a File as a plain Blob.
+    if (Number(process.versions.node.split('.')[0]) >= 24) expect(out.file).toBeInstanceOf(File)
+    else expect(out.file).toBeInstanceOf(Blob)
     expect(out.file.name).toBe('a.txt')
     expect(out.buf).toBeInstanceOf(ArrayBuffer)
     expect([...new Uint8Array(out.buf)]).toEqual([1, 2, 3])
