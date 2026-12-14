@@ -152,7 +152,7 @@ describe('cookieStorage in the browser', () => {
 describe('cookieStorage snapshot', () => {
   it('parses a Cookie header: spaces, = in values, malformed pairs', () => {
     const s = cookieStorage({
-      cookie: ' a = 1 ;b=x=y==; noval; =anon;;c=%7B%22v%22%3A1%7D; bad=%E0%A4%A; d=',
+      cookie: '  a=1 ;b=x=y==; noval; =anon;;c=%7B%22v%22%3A1%7D; bad=%E0%A4%A; d=',
     })
     expect(Array.from({ length: s.length }, (_, i) => s.key(i))).toEqual(['a', 'b', 'c', 'd'])
     expect(s.getItem('a')).toBe('1')

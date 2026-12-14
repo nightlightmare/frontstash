@@ -1,4 +1,3 @@
-import { getDocument } from '../shared/env'
 import type { StorageLike } from './types'
 
 export interface CookieOptions {
@@ -28,16 +27,16 @@ export interface CookieOptions {
 export function cookieStorage(opts: CookieOptions = {}): StorageLike {
   const { cookie, maxAge = 34560000, path = '/', domain, sameSite = 'lax', secure } = opts
   // `undefined` for a snapshot: the header given, or nothing outside a browser.
-  const doc = () => (cookie === undefined ? getDocument() : undefined)
+  const doc = (): Document | undefined => (cookie === undefined ? globalThis.document : undefined)
 
   /** The cookies in document order; pairs without a name or with bad encoding are skipped. */
   const all = (): [string, string][] => {
     const out: [string, string][] = []
     for (const part of (cookie ?? doc()?.cookie ?? '').split(';')) {
-      const i = part.indexOf('=')
+      // `[name, value, '']`, or `[part]` without a `=`.
+      const [k, v] = part.trim().split(/=(.*)/)
       try {
-        const name = decodeURIComponent(part.slice(0, i).trim())
-        if (i > 0 && name) out.push([name, decodeURIComponent(part.slice(i + 1).trim())])
+        if (k && v != null) out.push([decodeURIComponent(k), decodeURIComponent(v)])
       } catch {
         // Not ours: a cookie that is not URI-encoded.
       }
@@ -48,19 +47,19 @@ export function cookieStorage(opts: CookieOptions = {}): StorageLike {
 
   const write = (k: string, v: string, age: number): void => {
     const d = doc()
-    if (!d) throw new TypeError('[frontstash] read-only cookies')
+    if (!d) throw new TypeError('[frontstash] read-only')
     d.cookie =
       `${encodeURIComponent(k)}=${encodeURIComponent(v)};Max-Age=${age};Path=${path}` +
       `${domain ? `;Domain=${domain}` : ''};SameSite=${sameSite}` +
-      `${(secure ?? d.location?.protocol === 'https:') ? ';Secure' : ''}`
+      `${(secure ?? d.location.protocol === 'https:') ? ';Secure' : ''}`
   }
 
   return {
     getItem: get,
     setItem(k, v) {
-      write(k, (v = String(v)), maxAge)
-      // Browsers drop a cookie that is too large without an error.
-      if (get(k) !== v) throw new DOMException(k, 'QuotaExceededError')
+      write(k, v, maxAge)
+      // Browsers drop a cookie that is too large without an error. Loose: `v` may be a non-string.
+      if (get(k) != v) throw new DOMException(k, 'QuotaExceededError')
     },
     // A snapshot cannot delete the browser's cookies; expired entries still read as missing.
     removeItem: (k) => void (doc() && write(k, '', 0)),

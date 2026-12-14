@@ -119,9 +119,23 @@
   },
   "size-limit": [
     {
+      "name": "frontstash/storage { createStore }",
+      "path": "dist/storage.js",
+      "import": "{ createStore }",
+      "limit": "2.2 kB",
+      "gzip": true
+    },
+    {
+      "name": "frontstash/storage { cookieStorage }",
+      "path": "dist/storage.js",
+      "import": "{ cookieStorage }",
+      "limit": "0.5 kB",
+      "gzip": true
+    },
+    {
       "name": "frontstash/storage",
       "path": "dist/storage.js",
-      "limit": "2.2 kB",
+      "limit": "2.65 kB",
       "gzip": true
     },
     {
@@ -146,7 +160,7 @@
     {
       "name": "frontstash",
       "path": "dist/index.js",
-      "limit": "3.85 kB",
+      "limit": "3.95 kB",
       "gzip": true
     }
   ],
