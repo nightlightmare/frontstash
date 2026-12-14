@@ -90,6 +90,10 @@ Terms used across frontstash code, docs and issues.
   Values are validated on read; a value that fails is a corrupt entry (ADR 16).
 - **Async store**: what `createAsyncStore` returns: the `Store` API with Promises, backed by
   IndexedDB (database `frontstash`, object store `kv`) or memory (ADR 17).
+- **Receiving channel**: the `BroadcastChannel('frontstash:<database>')` an async store opens while
+  it has subscriptions, to hear other tabs; it closes with the last `unsubscribe` (ADR 17).
+- **Update lock**: the Web Lock `frontstash:<database>:<namespace>:<key>` that `update` of an async
+  store holds while it reads and writes, so concurrent updates in any tab lose nothing.
 - **Codec**: the async store's optional value pipeline: serialize → compress → encrypt. **Codec
   flags** (`c` in the envelope: `1` compressed, `2` encrypted) say how a record was encoded, so
   every record decodes on its own (ADR 18).

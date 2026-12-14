@@ -39,3 +39,41 @@ pass through async codecs, and how other tabs learn about changes.
 - A database or object store per namespace: needs version upgrades that block on open tabs.
 - Using the sync store's serializer: loses native Blob storage, the main reason to use IndexedDB.
 - `localStorage` pings for sync: writes to a quota-limited storage for every change.
+
+## Implementation note (2026-12-14)
+
+Decisions the implementation had to make beyond the text above:
+
+- **Posting through the own receiver.** `BroadcastChannel` delivers to every other channel object
+  of the same name, including those of the posting tab, so a short-lived channel would make this
+  tab's receiver report its own write as `'other-tab'`. While this tab has a receiving channel for
+  the database, posts go through it (a channel never hears itself); otherwise a short-lived
+  channel is opened, posted to and closed. Messages stay `{ k }`.
+- **A separate local bus.** Async stores keep their own in-tab subscription set keyed by the
+  storage object (one shared IndexedDB wrapper per database, a private one per memory store), not
+  the Web Storage bus of ADR 12: their callbacks only start a read, so they never throw
+  synchronously, and no `storage` listener is added. A callback that throws surfaces as an
+  unhandled rejection instead of a rethrown error; neither affects the write or other subscribers.
+- **Memory fallback is private per store**, as in `createStore`: two stores on an unavailable
+  database do not see each other's data or notifications.
+- **The 3 s limit counts from `open()`**, not from the `blocked` event, so an open that never
+  settles (seen in Safari) also falls back. A connection that arrives after the timeout is closed.
+  A failed open is not cached: the next store tries again.
+- **What rejects.** Only programmer errors: an invalid namespace (throws at creation), an invalid
+  TTL (`TypeError`), a `DataCloneError`, a `StashError('quota')` with `onQuotaExceeded: 'throw'`
+  and a throwing `update` callback or schema validator. Every other failure of a transaction,
+  scan or removal is reported as `unavailable` and resolves (`false`, `undefined`, `[]`, `0`).
+- **`fallback: 'none'`** resolves `backend` to `'indexeddb'`, the requested storage, as
+  `createStore` reports `'local'` in that case. `serialize`/`deserialize` are accepted by the type
+  but unused until codecs land (ADR 18).
+- **Without Web Locks** `update` calls are chained per lock name in a module-level map; an entry
+  stays after it settles (one resolved promise per key ever updated).
+
+Size: `{ createAsyncStore }` measures **2.50 kB** (limit 2.8 kB). The issue aimed at ≤ 2.2 kB to
+leave room for compression and encryption; after compaction (an own local bus instead of the Web
+Storage one, the backend kind derived from the storage object, one `run` helper for every
+transaction) the async store is the sync store's logic plus the IndexedDB wrapper (~0.3 kB) plus
+locks and channels (~0.15 kB), so it cannot fall below `createStore`'s 2.16 kB without dropping
+specified behaviour. ADR 18 has about 0.3 kB left under 2.8 kB; it may need to raise the budget.
+The full `frontstash/storage` limit moves to 4.35 kB (measured 4.26 kB) and the root to 5.95 kB
+(measured 5.86 kB).
