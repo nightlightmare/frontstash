@@ -1,3 +1,4 @@
+/* oxlint-disable unicorn/require-post-message-target-origin -- BroadcastChannel stand-in */
 // subscribe() of the async store: the local bus and BroadcastChannel tab sync (ADR 12, 17).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { createAsyncStore as Create } from '../../src/storage/async-store'
@@ -64,7 +65,7 @@ describe('async subscribe: this tab', () => {
     await store.remove('count')
     await store.set('count', 5)
     await store.clear()
-    await settle()
+    await vi.waitFor(() => expect(cb).toHaveBeenCalledTimes(5))
     expect(cb.mock.calls).toEqual([
       [1, 'local'],
       [2, 'local'],
@@ -90,7 +91,7 @@ describe('async subscribe: this tab', () => {
     const b = createAsyncStore<Schema>({ namespace: 'app' })
     const cb = vi.fn<Cb>()
     a.subscribe('theme', cb)
-    await settle()
+    await a.backend
     await b.set('theme', 'dark')
     await vi.waitFor(() => expect(cb).toHaveBeenCalledWith('dark', 'local'))
   })
@@ -148,7 +149,7 @@ describe('async subscribe: this tab', () => {
     const late = vi.fn<Cb>()
     store.subscribe('theme', early)()
     const off = store.subscribe('theme', late)
-    await settle()
+    await store.backend
     off()
     off()
     await store.set('theme', 'dark')
@@ -179,7 +180,7 @@ describe('async subscribe: other tabs', () => {
     const store = createAsyncStore<Schema>({ namespace: 'app' })
     const cb = vi.fn<Cb>()
     store.subscribe('theme', cb)
-    await settle()
+    await store.backend
     await fromOtherTab('app:theme', { v: 1, d: 'dark' })
     await fromOtherTab('app:count', { v: 1, d: 1 })
     await vi.waitFor(() => expect(cb.mock.calls).toEqual([['dark', 'other-tab']]))
@@ -189,8 +190,9 @@ describe('async subscribe: other tabs', () => {
     const store = createAsyncStore<Schema>({ namespace: 'app' })
     const cb = vi.fn<Cb>()
     store.subscribe('theme', cb)
-    await settle()
+    await store.backend
     await store.set('theme', 'dark')
+    await vi.waitFor(() => expect(cb).toHaveBeenCalled())
     await settle()
     expect(cb.mock.calls).toEqual([['dark', 'local']])
     // Posted through the open receiver, so other tabs still hear it.
@@ -202,7 +204,7 @@ describe('async subscribe: other tabs', () => {
     const store = createAsyncStore<Schema>({ namespace: 'app' })
     const cb = vi.fn<Cb>()
     store.subscribe('theme', cb)
-    await settle()
+    await store.backend
     const other = new FakeChannel('frontstash:frontstash')
     other.postMessage(null)
     other.postMessage({})
@@ -221,7 +223,8 @@ describe('async subscribe: other tabs', () => {
       b.subscribe('count', () => {}),
       c.subscribe('theme', () => {}),
     ]
-    await settle()
+    // Subscriptions register once the backend is known.
+    await Promise.all([a.backend, b.backend, c.backend])
     expect(receivers()).toEqual(['frontstash:frontstash', 'frontstash:db2'])
     offs[0]!()
     expect(receivers()).toEqual(['frontstash:frontstash', 'frontstash:db2'])
@@ -230,7 +233,7 @@ describe('async subscribe: other tabs', () => {
     expect(receivers()).toEqual([])
     // A new subscription opens a new receiver.
     const off = a.subscribe('theme', () => {})
-    await settle()
+    await a.backend
     expect(receivers()).toEqual(['frontstash:frontstash'])
     off()
     expect(receivers()).toEqual([])
@@ -241,7 +244,6 @@ describe('async subscribe: other tabs', () => {
     const store = createAsyncStore<Schema>({ namespace: 'app' })
     const cb = vi.fn<Cb>()
     const off = store.subscribe('theme', cb)
-    await settle()
     expect(await store.set('theme', 'dark')).toBe(true)
     await vi.waitFor(() => expect(cb).toHaveBeenCalledWith('dark', 'local'))
     off()

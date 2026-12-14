@@ -20,7 +20,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const sorted = async (p: Promise<string[]>) => (await p).sort()
+const keySet = async (p: Promise<string[]>) => new Set(await p)
 
 describe('async quota: evict-expired (default)', () => {
   it('evicts expired entries of this namespace, then retries', async () => {
@@ -32,7 +32,7 @@ describe('async quota: evict-expired (default)', () => {
     await store.set('keep', big(30))
     vi.setSystemTime(NOW + 10)
     expect(await store.set('c', big(100))).toBe(true)
-    expect(await sorted(store.keys())).toEqual(['c', 'keep'])
+    expect(await keySet(store.keys())).toEqual(new Set(['c', 'keep']))
     expect(await raw('other:old')).toBeDefined()
   })
 
@@ -56,7 +56,7 @@ describe('async quota: evict-expired (default)', () => {
     await store.set('a', big(80), { ttl: 10_000 })
     await store.set('b', big(80))
     expect(await store.set('c', big(80))).toBe(false)
-    expect(await sorted(store.keys())).toEqual(['a', 'b'])
+    expect(await keySet(store.keys())).toEqual(new Set(['a', 'b']))
     expect(codes()).toEqual(['quota'])
     expect(seen[0]!.cause).toBeInstanceOf(DOMException)
   })
@@ -78,7 +78,7 @@ describe('async quota: evict-lru', () => {
     expect(await store.get('a')).toBe(big(40)) // touches 'a', so 'b' is now the least recently used
     vi.setSystemTime(NOW + 60_002)
     expect(await store.set('d', big(80))).toBe(true)
-    expect(await sorted(store.keys())).toEqual(['a', 'c', 'd'])
+    expect(await keySet(store.keys())).toEqual(new Set(['a', 'c', 'd']))
   })
 
   it('never evicts the key being written, and gives up when nothing is left', async () => {
@@ -106,15 +106,15 @@ describe('async quota: evict-lru', () => {
     })
     await store.set('fresh', big(40))
     expect(await store.set('next', big(60))).toBe(true)
-    expect(await sorted(store.keys())).toEqual(['fresh', 'next'])
+    expect(await keySet(store.keys())).toEqual(new Set(['fresh', 'next']))
   })
 })
 
-describe('async evict-lru: access time refresh on get', () => {
-  const lruStore = () =>
-    createAsyncStore<Record<string, string>>({ namespace: 'app', onQuotaExceeded: 'evict-lru' })
-  const access = async (k: string) => ((await raw(`app:${k}`)) as { a?: number }).a
+const lruStore = () =>
+  createAsyncStore<Record<string, string>>({ namespace: 'app', onQuotaExceeded: 'evict-lru' })
+const access = async (k: string) => ((await raw(`app:${k}`)) as { a?: number }).a
 
+describe('async evict-lru: access time refresh on get', () => {
   it('rewrites the access time at most once per 60 s per key', async () => {
     const store = lruStore()
     await store.set('k', 'v')

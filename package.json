@@ -135,6 +135,13 @@
       "gzip": true
     },
     {
+      "name": "frontstash/storage { createAsyncStore }",
+      "path": "dist/storage.js",
+      "import": "{ createAsyncStore }",
+      "limit": "2.8 kB",
+      "gzip": true
+    },
+    {
       "name": "frontstash/storage",
       "path": "dist/storage.js",
       "limit": "2.65 kB",

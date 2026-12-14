@@ -1,11 +1,10 @@
+// Storage operations run one after another on purpose: each depends on the previous one.
+/* oxlint-disable no-await-in-loop */
 import { StashError, type StashErrorCode } from '../shared/errors'
 import { isEnvelope, isExpired, ttlToMs, type Envelope } from './envelope'
 import { isQuotaError } from './evict'
-import { emit, listen } from './events'
 import { idb, type Kv } from './idb'
 import type { AsyncStore, AsyncStoreOptions, Ttl } from './types'
-
-type Kind = 'indexeddb' | 'memory'
 
 const expiry = (ttl: Ttl | undefined, keep?: number): number | undefined =>
   ttl === undefined ? keep : Date.now() + ttlToMs(ttl)
@@ -17,28 +16,36 @@ const memory = (): Kv => {
     get: async (k) => structuredClone(m.get(k)),
     put: async (k, v) => m.set(k, structuredClone(v)),
     del: async (k) => m.delete(k),
-    all: async (prefix) =>
-      [...m.keys()].filter((k) => k.startsWith(prefix)).map((k) => [k, structuredClone(m.get(k))]),
+    all: async (prefix) => structuredClone([...m].filter(([k]) => k.startsWith(prefix))),
   }
 }
 
-/** The `Kv` of `fallback: 'none'`: nothing to read, every write fails. */
-const none: Kv = {
-  get: async () => {},
-  put: () => Promise.reject(),
-  del: async () => {},
-  all: async () => [],
+/** The `Kv` of `fallback: 'none'`: always empty, every write fails; reported as `'indexeddb'`. */
+const none = (): Kv => ({ ...memory(), name: '', put: () => Promise.reject() })
+
+type Source = 'local' | 'other-tab'
+type Sub = [s: Kv | undefined, k: string, notify: (source: Source) => void]
+
+/**
+ * Every async store subscription of this tab (the local bus, ADR 12). The callbacks only start a
+ * read, so they never throw synchronously.
+ */
+const subs = new Set<Sub>()
+
+/** The receiving channel of each IndexedDB `Kv`, open only while it has subscriptions (ADR 17). */
+const rx = new Map<Kv, BroadcastChannel>()
+
+const emit = (s: Kv, k: unknown, source: Source = 'local'): void => {
+  for (const [ss, kk, notify] of subs) if (ss === s && kk === k) notify(source)
 }
 
-/** Receiving channel and subscription count per database (ADR 17): open only while subscribed. */
-const rx = new Map<string, [BroadcastChannel, number]>()
-
-/** Tells other tabs that key `k` of database `name` changed. */
-const post = (name: string, k: string): void => {
-  const own = rx.get(name)?.[0]
+/** Tells other tabs that key `k` changed. */
+const post = (s: Kv, k: string): void => {
+  const own = rx.get(s)
   try {
-    // A tab's own receiver would hear a short-lived channel of the same tab: post through it instead.
-    const c = own ?? new BroadcastChannel(`frontstash:${name}`)
+    // A short-lived channel would be heard by this tab's own receiver: post through it instead.
+    const c = own ?? new BroadcastChannel(`frontstash:${s.name}`)
+    // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a BroadcastChannel
     c.postMessage({ k })
     if (!own) c.close()
   } catch {
@@ -46,22 +53,31 @@ const post = (name: string, k: string): void => {
   }
 }
 
-/** Opens (or shares) the receiving channel of `s`'s database; returns its release. */
-const hold = (s: Kv & { name: string }): (() => void) | undefined => {
-  let entry = rx.get(s.name)
-  if (!entry) {
-    if (typeof BroadcastChannel != 'function') return
-    const c = new BroadcastChannel(`frontstash:${s.name}`)
-    c.onmessage = (e: MessageEvent<{ k?: unknown }>) => emit(s, String(e.data?.k), 'other-tab')
-    rx.set(s.name, (entry = [c, 0]))
+/** Tells subscribers of this tab and, for IndexedDB, other tabs about a successful write. */
+const changed = (s: Kv, k: string, ok: boolean): boolean => {
+  if (ok) {
+    emit(s, k)
+    if (s.name) post(s, k)
   }
-  const e = entry
-  e[1]++
-  return () => {
-    if (!--e[1]) {
-      e[0].close()
-      rx.delete(s.name)
-    }
+  return ok
+}
+
+const subscribe = (sub: Sub): void => {
+  const s = sub[0]!
+  subs.add(sub)
+  if (s.name && !rx.has(s) && typeof BroadcastChannel == 'function') {
+    const c = new BroadcastChannel(`frontstash:${s.name}`)
+    // oxlint-disable-next-line unicorn/prefer-add-event-listener -- fewer bytes, one handler
+    c.onmessage = (e: MessageEvent<{ k?: unknown } | null>) => emit(s, e.data?.k, 'other-tab')
+    rx.set(s, c)
+  }
+}
+
+const unsubscribe = (sub: Sub): void => {
+  const s = sub[0]
+  if (subs.delete(sub) && ![...subs].some(([ss]) => ss === s)) {
+    rx.get(s!)?.close()
+    rx.delete(s!)
   }
 }
 
@@ -103,7 +119,7 @@ export function createAsyncStore<S extends Record<string, unknown>>(
   }
   const prefix = `${namespace}:`
   const lru = onQuotaExceeded === 'evict-lru'
-  let ready: Promise<[Kv, Kind]> | undefined
+  let ready: Promise<Kv> | undefined
 
   /** Reports `code` for `what` (a key or a database) to `onError` and returns the error. */
   const report = (code: StashErrorCode, what: string, cause?: unknown): StashError => {
@@ -113,20 +129,20 @@ export function createAsyncStore<S extends Record<string, unknown>>(
   }
 
   // On first use, migrate every stale record at once, so a migration can also rename keys.
-  const use = (): Promise<[Kv, Kind]> =>
-    (ready ??= resolve().then(async (r) => {
-      if (migrate) for (const [k, raw] of await all(r[0])) await read(r[0], k, false, raw)
-      return r
+  const use = (): Promise<Kv> =>
+    (ready ??= resolve().then(async (s) => {
+      if (migrate) for (const [k, raw] of await all(s)) await read(s, k, false, raw)
+      return s
     }))
-  const resolve = async (): Promise<[Kv, Kind]> => {
-    if (backend === 'memory') return [memory(), 'memory']
+  const resolve = async (): Promise<Kv> => {
+    if (backend === 'memory') return memory()
     try {
       const s = idb(database)
       await s.open()
-      return [s, 'indexeddb']
+      return s
     } catch (err) {
-      report('unavailable', `indexedDB "${database}"`, err)
-      return fallback === 'none' ? [none, 'indexeddb'] : [memory(), 'memory']
+      report('unavailable', database, err)
+      return fallback === 'none' ? none() : memory()
     }
   }
 
@@ -238,19 +254,10 @@ export function createAsyncStore<S extends Record<string, unknown>>(
     }
   }
 
-  /** Tells subscribers of this tab and, for IndexedDB, other tabs about a successful write. */
-  const changed = (s: Kv, k: string, ok: boolean): boolean => {
-    if (ok) {
-      emit(s, k)
-      if (s.name) post(s.name, k)
-    }
-    return ok
-  }
-
   const store = {
     async get(key: keyof S, def?: unknown) {
       const k = full(key)
-      const [s] = await use()
+      const s = await use()
       const live = await read(s, k, true)
       if (!live) return def
       const [env, value] = live
@@ -262,25 +269,25 @@ export function createAsyncStore<S extends Record<string, unknown>>(
     async set(key, value, o) {
       const k = full(key)
       const e = expiry(o?.ttl)
-      const [s] = await use()
+      const s = await use()
       return changed(s, k, await write(s, k, value, e))
     },
     update(key, fn, o) {
       const k = full(key)
       return locked(`frontstash:${database}:${k}`, async () => {
-        const [s] = await use()
+        const s = await use()
         const live = await read(s, k, true)
         return changed(s, k, await write(s, k, fn(live?.[1] as never), expiry(o?.ttl, live?.[0].e)))
       })
     },
     async remove(key) {
       const k = full(key)
-      const [s] = await use()
+      const s = await use()
       changed(s, k, await del(s, k))
     },
-    has: async (key) => !!(await read((await use())[0], full(key), true)),
+    has: async (key) => !!(await read(await use(), full(key), true)),
     async keys() {
-      const [s] = await use()
+      const s = await use()
       const out: string[] = []
       for (const [k, raw] of await all(s)) {
         if (await read(s, k, false, raw)) out.push(k.slice(prefix.length))
@@ -288,34 +295,28 @@ export function createAsyncStore<S extends Record<string, unknown>>(
       return out
     },
     async clear() {
-      const [s] = await use()
+      const s = await use()
       for (const [k] of await all(s)) changed(s, k, await del(s, k))
     },
-    purgeExpired: async () => purge((await use())[0]),
+    purgeExpired: async () => purge(await use()),
     subscribe(key, cb) {
-      const k = full(key)
-      // `undefined` until the backend is known, `0` once unsubscribed.
-      let stop: (() => void) | 0 | undefined
-      void use().then(([s]) => {
-        if (stop === 0) return
-        const off = listen(
-          s,
-          k,
-          (source) => void store.get(key).then((v) => cb(v as never, source)),
-        )
-        const release = s.name ? hold(s as Kv & { name: string }) : undefined
-        stop = () => {
-          off()
-          release?.()
-        }
+      const sub: Sub = [
+        undefined,
+        full(key),
+        (source) => void store.get(key).then((v) => cb(v as never, source)),
+      ]
+      let on = true
+      void use().then((s) => {
+        sub[0] = s
+        if (on) subscribe(sub)
       })
       return () => {
-        if (stop) stop()
-        stop = 0
+        on = false
+        unsubscribe(sub)
       }
     },
     get backend() {
-      return use().then((r) => r[1])
+      return use().then((s) => (s.name == null ? 'memory' : 'indexeddb'))
     },
   } as AsyncStore<S>
   return store

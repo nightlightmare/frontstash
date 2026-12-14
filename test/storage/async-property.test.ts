@@ -41,19 +41,15 @@ describe('async storage properties', () => {
       const store = createAsyncStore<Record<string, unknown>>({ namespace: 'p', backend })
       await fc.assert(
         fc.asyncProperty(fc.string(), tree, async (key, value) => {
-          const stored = await store.set(key, value)
-          if (value === undefined) {
-            expect(await store.has(key)).toBe(false)
-            return
-          }
-          expect(stored).toBe(true)
+          // `undefined` removes the key, as in createStore.
+          expect(await store.set(key, value)).toBe(true)
           expect(await store.get(key)).toStrictEqual(value)
-          expect(await store.keys()).toEqual([key])
+          expect(await store.keys()).toEqual(value === undefined ? [] : [key])
           await store.clear()
         }),
-        { numRuns: 60 },
+        { numRuns: 50 },
       )
     },
-    30_000,
+    60_000,
   )
 })

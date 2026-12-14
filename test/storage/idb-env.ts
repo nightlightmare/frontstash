@@ -1,3 +1,4 @@
+/* oxlint-disable unicorn/prefer-add-event-listener -- mirrors src/storage/idb.ts */
 // Test helpers for the async store: a fresh fake IndexedDB per test and raw record access.
 import { IDBFactory, IDBKeyRange, IDBObjectStore } from 'fake-indexeddb'
 import { vi } from 'vitest'
@@ -79,6 +80,8 @@ export function limitQuota(
     if (used > max) {
       if (!abort) throw new DOMException('full', error)
       const r = put.call(this, value, key)
+      // fake-indexeddb's internal abort with an error name, as a browser's full disk does.
+      // oxlint-disable-next-line no-underscore-dangle
       ;(this.transaction as unknown as { _abort(name: string): void })._abort(error)
       return r
     }
@@ -94,12 +97,18 @@ export function limitQuota(
   })
 }
 
-/** Collects the codes passed to `onError`. */
-export function errors() {
-  const seen: { code: string; cause?: unknown; message: string }[] = []
+type Reported = { code: string; cause?: unknown; message: string }
+
+/** Collects the errors passed to `onError`. */
+export function errors(): {
+  seen: Reported[]
+  codes: () => string[]
+  onError: (e: Reported) => void
+} {
+  const seen: Reported[] = []
   return {
     seen,
     codes: () => seen.map((e) => e.code),
-    onError: (e: { code: string; cause?: unknown; message: string }) => void seen.push(e),
+    onError: (e) => void seen.push(e),
   }
 }

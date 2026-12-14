@@ -117,7 +117,7 @@ describe('SSR (plain Node, no DOM)', () => {
     expect(await store.set('theme', 'dark', { ttl: '1h' })).toBe(true)
     expect(await store.update('at', () => new Date(0))).toBe(true)
     expect(await store.get('theme')).toBe('dark')
-    expect((await store.keys()).sort()).toEqual(['at', 'theme'])
+    expect(new Set(await store.keys())).toEqual(new Set(['at', 'theme']))
     expect(await store.backend).toBe('memory')
     expect(codes).toEqual(['unavailable'])
     await vi.waitFor(() => expect(seen).toEqual([new Date(0), 'local']))

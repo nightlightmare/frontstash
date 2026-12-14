@@ -89,7 +89,7 @@ describe('createAsyncStore: basics', () => {
     await store.set('a:b', 1)
     await store.set('count', 1, { ttl: 1000 })
     vi.setSystemTime(NOW + 1000)
-    expect((await store.keys()).sort()).toEqual(['a:b', 'theme'])
+    expect(new Set(await store.keys())).toEqual(new Set(['a:b', 'theme']))
   })
 
   it('clear() removes every key of this namespace and nothing else', async () => {
@@ -104,7 +104,7 @@ describe('createAsyncStore: basics', () => {
     await store.clear()
     expect(await store.keys()).toEqual([])
     expect(await raw('app:broken')).toBeUndefined()
-    expect((await allKeys()).sort()).toEqual(['app', 'appx:a', 'other:theme', 'plain'])
+    expect(new Set(await allKeys())).toEqual(new Set(['app', 'appx:a', 'other:theme', 'plain']))
   })
 
   it('keeps namespaces apart', async () => {
@@ -212,13 +212,15 @@ describe('createAsyncStore: TTL', () => {
     await store.set('draft', { title: '', body: '' })
     vi.setSystemTime(NOW + 20)
     expect(await store.purgeExpired()).toBe(2)
-    expect((await store.keys()).sort()).toEqual(['draft', 'recent'])
+    expect(new Set(await store.keys())).toEqual(new Set(['draft', 'recent']))
     expect(await raw('other:x')).toBeDefined()
     expect(await raw('app:broken')).toBe('not an envelope')
     expect(await raw('app:future')).toBeDefined()
     expect(await store.purgeExpired()).toBe(0)
   })
 })
+
+const inc = (n: number | undefined) => (n ?? 0) + 1
 
 describe('createAsyncStore: update', () => {
   it('passes the previous value and stores the result', async () => {
@@ -257,7 +259,6 @@ describe('createAsyncStore: update', () => {
     const request = vi.spyOn(navigator.locks, 'request')
     const a = createAsyncStore<Schema>({ namespace: 'app' })
     const b = createAsyncStore<Schema>({ namespace: 'app' })
-    const inc = (n: number | undefined) => (n ?? 0) + 1
     const results = await Promise.all(
       Array.from({ length: 20 }, (_, i) => (i % 2 ? a : b).update('count', inc)),
     )
@@ -269,7 +270,6 @@ describe('createAsyncStore: update', () => {
   it('loses no increment under concurrent calls without Web Locks (in-tab queue)', async () => {
     vi.stubGlobal('navigator', {})
     const store = createAsyncStore<Schema>({ namespace: 'app' })
-    const inc = (n: number | undefined) => (n ?? 0) + 1
     await Promise.all(Array.from({ length: 20 }, () => store.update('count', inc)))
     expect(await store.get('count')).toBe(20)
     // A throwing `fn` rejects its own call and does not block the queue.
@@ -374,6 +374,7 @@ describe('createAsyncStore: structured clone values', () => {
   ])('rejects %s with the DataCloneError and writes nothing', async (_, value) => {
     const { seen, onError } = errors()
     for (const backend of ['indexeddb', 'memory'] as const) {
+      // oxlint-disable no-await-in-loop -- one backend after the other
       const store = createAsyncStore<Record<string, unknown>>({
         namespace: 'app',
         backend,

@@ -1,3 +1,5 @@
+/* oxlint-disable unicorn/prefer-add-event-listener, no-await-in-loop -- one handler per request
+   (fewer bytes); the retry loop awaits on purpose */
 // A minimal IndexedDB wrapper for `createAsyncStore` (ADR 17). One database per name, version 1,
 // one object store `kv` with out-of-line string keys. Nothing here runs at import.
 

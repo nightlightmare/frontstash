@@ -1,5 +1,5 @@
 // Availability, memory fallback and connection lifecycle of the async store (ADR 17).
-import { forceCloseDatabase, IDBDatabase, IDBObjectStore } from 'fake-indexeddb'
+import { forceCloseDatabase, IDBDatabase as FakeDatabase, IDBObjectStore } from 'fake-indexeddb'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { createAsyncStore as Create } from '../../src/storage/async-store'
 import { errors, fakeIndexedDB, freshCreateAsyncStore, inDb, raw } from './idb-env'
@@ -32,7 +32,7 @@ function connections(): { open: ReturnType<typeof vi.spyOn>; dbs: IDBDatabase[] 
 
 /** A request that never settles until the test fires its handlers. */
 function hangingOpen(): { r: { onsuccess?: () => void; result: { close: () => void } } } {
-  const r = { result: { close: vi.fn() } } as {
+  const r = { result: { close: vi.fn<() => void>() } } as {
     onsuccess?: () => void
     result: { close: () => void }
   }
@@ -44,7 +44,7 @@ async function exercise(store: ReturnType<typeof Create<Schema>>) {
   expect(await store.set('theme', 'dark')).toBe(true)
   expect(await store.get('theme')).toBe('dark')
   expect(await store.update('count', (n) => (n ?? 0) + 1)).toBe(true)
-  expect((await store.keys()).sort()).toEqual(['count', 'theme'])
+  expect(new Set(await store.keys())).toEqual(new Set(['count', 'theme']))
   await store.remove('theme')
   expect(await store.has('theme')).toBe(false)
   expect(await store.purgeExpired()).toBe(0)
@@ -175,7 +175,7 @@ describe('connection lifecycle', () => {
     const { open, dbs } = connections()
     const store = createAsyncStore<Schema>({ namespace: 'app' })
     await store.set('theme', 'dark')
-    forceCloseDatabase(dbs[0]!)
+    forceCloseDatabase(dbs[0] as never)
     expect(await store.get('theme')).toBe('dark')
     expect(open).toHaveBeenCalledTimes(2)
   })
@@ -197,7 +197,7 @@ describe('connection lifecycle', () => {
     const { codes, onError } = errors()
     const store = createAsyncStore<Schema>({ namespace: 'app', onError })
     await store.set('theme', 'dark')
-    vi.spyOn(IDBDatabase.prototype, 'transaction').mockImplementation(() => {
+    vi.spyOn(FakeDatabase.prototype, 'transaction').mockImplementation(() => {
       throw new DOMException('closing', 'InvalidStateError')
     })
     expect(await store.get('theme', 'light')).toBe('light')
@@ -206,20 +206,21 @@ describe('connection lifecycle', () => {
   })
 })
 
+const fail = () => {
+  throw new DOMException('disk', 'UnknownError')
+}
+
 describe('database failures after opening', () => {
   it('reports failing scans and removals without throwing', async () => {
     const { codes, onError } = errors()
     const store = createAsyncStore<Schema>({ namespace: 'app', onError })
     await store.set('theme', 'dark')
-    const fail = () => {
-      throw new DOMException('disk', 'UnknownError')
-    }
     vi.spyOn(IDBObjectStore.prototype, 'getAllKeys').mockImplementation(fail)
     expect(await store.keys()).toEqual([])
     expect(await store.purgeExpired()).toBe(0)
     vi.restoreAllMocks()
     vi.spyOn(IDBObjectStore.prototype, 'delete').mockImplementation(fail)
-    const cb = vi.fn()
+    const cb = vi.fn<() => void>()
     store.subscribe('theme', cb)
     await store.remove('theme')
     await store.clear()
