@@ -160,6 +160,14 @@ describe('copyToClipboard (string)', () => {
     expect(textareas()).toBe(0)
   })
 
+  it('copies when the document has no Selection (getSelection() is null)', async () => {
+    stubClipboard(undefined)
+    vi.spyOn(document, 'getSelection').mockReturnValue(null)
+    await expect(copyToClipboard('x')).resolves.toBe(true)
+    expect(copies.map((c) => c.value)).toEqual(['x'])
+    expect(textareas()).toBe(0)
+  })
+
   it('leaves no selection when there was none', async () => {
     stubClipboard(undefined)
     document.getSelection()!.removeAllRanges()
@@ -177,15 +185,21 @@ describe('copyToClipboard (Blob)', () => {
     const [items] = write.mock.calls[0]!
     expect(items).toHaveLength(1)
     expect(items[0]!.types).toEqual(['text/html'])
-    expect(await items[0]!.getType('text/html')).toBe(blob)
+    const copied = await items[0]!.getType('text/html')
+    expect(copied.type).toBe('text/html')
+    expect(await copied.text()).toBe(await blob.text())
     expect(copies).toEqual([])
   })
 
-  it('uses text/plain for a Blob without a type', async () => {
+  it('uses text/plain for a Blob without a type, re-typing the Blob to match', async () => {
     const write = vi.fn<Clipboard['write']>(async () => {})
     stubClipboard({ write })
     await expect(copyToClipboard(new Blob(['hi']))).resolves.toBe(true)
-    expect(write.mock.calls[0]![0][0]!.types).toEqual(['text/plain'])
+    const item = write.mock.calls[0]![0][0]!
+    expect(item.types).toEqual(['text/plain'])
+    const blob = await item.getType('text/plain')
+    expect(blob.type).toBe('text/plain')
+    expect(await blob.text()).toBe('hi')
   })
 
   it('resolves false without a fallback when write rejects', async () => {

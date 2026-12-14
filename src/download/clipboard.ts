@@ -26,9 +26,10 @@ function copyText(text: string): boolean {
     return false
   } finally {
     ta.remove()
-    active?.focus()
     selection?.removeAllRanges()
     ranges.forEach((range) => selection!.addRange(range))
+    // Last: focusing a text field brings back its own selection, which the ranges cannot hold.
+    active?.focus()
   }
 }
 
@@ -46,11 +47,14 @@ export async function copyToClipboard(data: string | Blob): Promise<boolean> {
     return false
   }
   const text = typeof data === 'string'
+  // Chromium rejects an item whose Blob type differs from its key, so the Blob is re-wrapped with
+  // the key's type (wrapping a Blob does not copy its bytes).
+  const type = (data as Blob).type || 'text/plain'
   try {
     // A missing API throws here synchronously, so the fallback still runs inside the user gesture.
     await (text
       ? navigator.clipboard.writeText(data)
-      : navigator.clipboard.write([new ClipboardItem({ [data.type || 'text/plain']: data })]))
+      : navigator.clipboard.write([new ClipboardItem({ [type]: new Blob([data], { type }) })]))
     return true
   } catch {
     return text && copyText(data)

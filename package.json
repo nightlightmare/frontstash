@@ -180,7 +180,7 @@
       "name": "frontstash/download { copyToClipboard }",
       "path": "dist/download.js",
       "import": "{ copyToClipboard }",
-      "limit": "0.45 kB",
+      "limit": "0.47 kB",
       "gzip": true
     },
     {
