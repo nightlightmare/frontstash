@@ -79,6 +79,51 @@ describe('SSR (plain Node, no DOM)', () => {
     expect(seen).toEqual([new Date(0), 'local'])
   })
 
+  it('touches no IndexedDB, BroadcastChannel or navigator at import', async () => {
+    const touched: string[] = []
+    const saved = ['indexedDB', 'BroadcastChannel', 'navigator'].map((name) => {
+      const own = Object.getOwnPropertyDescriptor(globalThis, name)
+      Object.defineProperty(globalThis, name, {
+        configurable: true,
+        get() {
+          touched.push(name)
+          return own?.get ? own.get.call(globalThis) : own?.value
+        },
+      })
+      return [name, own] as const
+    })
+    try {
+      vi.resetModules()
+      const { createAsyncStore } = await import('../src/storage/index')
+      createAsyncStore({ namespace: 'app' })
+    } finally {
+      for (const [name, own] of saved) {
+        if (own) Object.defineProperty(globalThis, name, own)
+        else delete (globalThis as Record<string, unknown>)[name]
+      }
+    }
+    expect(touched).toEqual([])
+  })
+
+  it('runs createAsyncStore in memory and reports IndexedDB as unavailable', async () => {
+    const { createAsyncStore } = await import('../src/storage/index')
+    const codes: string[] = []
+    const store = createAsyncStore<{ theme: string; at: Date }>({
+      namespace: 'app',
+      onError: (e) => codes.push(e.code),
+    })
+    const seen: unknown[] = []
+    const off = store.subscribe('at', (value, source) => seen.push(value, source))
+    expect(await store.set('theme', 'dark', { ttl: '1h' })).toBe(true)
+    expect(await store.update('at', () => new Date(0))).toBe(true)
+    expect(await store.get('theme')).toBe('dark')
+    expect((await store.keys()).sort()).toEqual(['at', 'theme'])
+    expect(await store.backend).toBe('memory')
+    expect(codes).toEqual(['unavailable'])
+    await vi.waitFor(() => expect(seen).toEqual([new Date(0), 'local']))
+    off()
+  })
+
   it('reads a Cookie header with cookieStorage and cannot write', async () => {
     const { cookieStorage, createStore } = await import('../src/storage/index')
     const codes: string[] = []
