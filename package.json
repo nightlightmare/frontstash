@@ -140,13 +140,13 @@
     {
       "name": "frontstash/download",
       "path": "dist/download.js",
-      "limit": "1.4 kB",
+      "limit": "1.7 kB",
       "gzip": true
     },
     {
       "name": "frontstash",
       "path": "dist/index.js",
-      "limit": "3.6 kB",
+      "limit": "3.85 kB",
       "gzip": true
     }
   ],

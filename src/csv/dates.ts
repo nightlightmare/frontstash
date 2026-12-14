@@ -19,7 +19,7 @@ export function dateCell(iso: boolean, locale: string, timeZone?: string): DateC
     if (isNaN(+d)) return ''
     // Part names → parts zero-padded to two digits: `month` → `01`.
     const p: Record<string, string> = {}
-    for (const { type, value } of parts.formatToParts(d)) p[type] = value.padStart(2, '0')
+    for (const { type, value: v } of parts.formatToParts(d)) p[type] = v.padStart(2, '0')
     return (
       (iso ? `${p.year}-${p.month}-${p.day}` : short.format(d)) +
       (withTime ? ` ${p.hour}:${p.minute}:${p.second}` : '')

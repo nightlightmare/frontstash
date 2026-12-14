@@ -18,7 +18,8 @@ behaviour.
 
 ## Decision
 
-- The `frontstash/storage` `size-limit` is **2.2 kB** min+gzip; the root entry **3.5 kB** (3.6 kB since ADR 16).
+- The `frontstash/storage` `size-limit` is **2.2 kB** min+gzip; the root entry **3.5 kB** (raised to
+  3.6 kB by ADR 16, then to 3.85 kB by ADR 21).
 - The 2 kB of §5 is kept as a target: features that would push storage further must come with
   savings or a split into a separate subpath.
 

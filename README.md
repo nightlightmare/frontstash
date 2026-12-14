@@ -87,6 +87,18 @@ downloadCSV(orders, 'orders.csv', {
 - RFC 4180 quoting for delimiters, quotes, line breaks and leading/trailing spaces
 - **CSV injection protection** on by default: text cells starting with `=`, `+`, `-`, `@`, tab or CR get a `'` prefix; numbers are left alone, so negatives stay numbers
 - Streaming mode for large exports: `toCSVStream(rows)`
+- Typed columns: numeric strings from an API become real numbers, dates become cells Excel and LibreOffice read as dates
+
+```ts
+toCSV(orders, {
+  timeZone: 'Europe/Moscow', // wall time of dates; default: the runtime's zone
+  columns: [
+    { key: 'amount', header: 'Amount', type: 'number' }, // '12.50' → 12,5 in ru-RU, not guarded
+    { key: 'createdAt', header: 'Created', type: 'datetime' }, // → 2024-01-02 23:30:05
+    { key: 'dueDate', header: 'Due', type: 'date' }, // Date, epoch ms or a date string → 2024-01-31
+  ],
+})
+```
 
 Tested in CI by converting the output to XLSX with LibreOffice in Russian and English locale settings, and by hand in Excel, Numbers and Google Sheets before major releases ([checklist](docs/excel-checklist.md)).
 
@@ -167,7 +179,7 @@ escapeCsvCell(value: unknown, opts?: { delimiter?; injectionGuard?; quote? }): s
 
 | Option             | Default                        | Meaning                                                           |
 | ------------------ | ------------------------------ | ----------------------------------------------------------------- |
-| `columns`          | keys of the first row          | `{ key?, header, value?(row), format?(v) }[]`, in output order    |
+| `columns`          | keys of the first row          | `{ key?, header, value?(row), format?(v), type? }[]`, in order    |
 | `delimiter`        | `'auto'`                       | `','`, `';'`, `'\t'`, or `'auto'` (`;` for decimal-comma locales) |
 | `decimalSeparator` | `'auto'`                       | separator for `number` cells; `'auto'` follows `locale`           |
 | `locale`           | `navigator.language` or `'en'` | used by the `'auto'` options                                      |
@@ -176,8 +188,22 @@ escapeCsvCell(value: unknown, opts?: { delimiter?; injectionGuard?; quote? }): s
 | `header`           | `true`                         | write the header line                                             |
 | `quote`            | `'auto'`                       | `'all'` quotes every cell                                         |
 | `injectionGuard`   | `true`                         | `'` prefix for text starting with `=`, `+`, `-`, `@`, tab, CR     |
+| `dateFormat`       | `'iso'`                        | `'date'`/`'datetime'` columns: `'iso'` or `'locale'` (see below)  |
+| `timeZone`         | the runtime's zone             | IANA zone for the wall time of `'date'`/`'datetime'` columns      |
 
-Cells: `null`/`undefined` → empty, `Date` → ISO 8601, objects → JSON. The output of `format` is text and is guarded like any other string.
+Cells: `null`/`undefined` → empty, `Date` → ISO 8601 (`toISOString()`), objects → JSON. The output of `format` is text and is guarded like any other string.
+
+Column `type` (ignored when the column has `format`):
+
+| `type`       | Cell                                                                                                                                                                           |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `'number'`   | numbers and bigints as usual; a non-empty numeric string (`'-5'`, `'12.5'`) becomes a number with the locale's decimal separator and no injection guard; anything else is text |
+| `'date'`     | a `Date`, epoch milliseconds or a date string: `'iso'` → `2024-01-02`, `'locale'` → the locale's numeric short date (`02.01.2024` in `ru-RU`, `1/2/2024` in `en-US`)           |
+| `'datetime'` | the same plus ` HH:mm:ss` (24 h): `2024-01-02 23:30:05`                                                                                                                        |
+
+Dates are written as wall time in `timeZone`; invalid dates become empty cells. `'iso'` is read as a date by Excel and LibreOffice in every locale; `'locale'` matches what users type but only in that locale.
+
+Leading zeros (`007`, ZIP codes, phone numbers) are lost when a spreadsheet opens any CSV: keeping them needs a `="007"` formula, which is exactly what the injection guard prevents. Export such data as XLSX (`frontstash/xlsx`) instead.
 
 ### `frontstash/download`
 
