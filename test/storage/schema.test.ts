@@ -23,7 +23,10 @@ function errors() {
 }
 
 /** A hand-written Standard Schema: `check` returns the output, or `undefined` for invalid input. */
-function schema<T>(check: (v: unknown) => T | undefined, message = 'invalid'): StandardSchemaV1<unknown, T> {
+function schema<T>(
+  check: (v: unknown) => T | undefined,
+  message = 'invalid',
+): StandardSchemaV1<unknown, T> {
   return {
     '~standard': {
       version: 1,
@@ -36,7 +39,10 @@ function schema<T>(check: (v: unknown) => T | undefined, message = 'invalid'): S
   }
 }
 
-const theme = schema((v) => (v === 'light' || v === 'dark' ? v : undefined), 'bad theme')
+const theme = schema<'light' | 'dark'>(
+  (v) => (v === 'light' || v === 'dark' ? v : undefined),
+  'bad theme',
+)
 // Coerces a stored numeric string into a number: the output differs from the stored value.
 const count = schema((v) => {
   const n = typeof v === 'number' || typeof v === 'string' ? Number(v) : NaN
@@ -83,7 +89,9 @@ describe('createStore: schema', () => {
     put('app:theme', 'blue')
     const { seen, onError } = errors()
     const store = createStore({ namespace: 'app', schema: { theme }, onError })
-    const fn = vi.fn((prev: 'light' | 'dark' | undefined) => prev ?? 'light')
+    const fn = vi.fn<(prev: 'light' | 'dark' | undefined) => 'light' | 'dark'>(
+      (prev: 'light' | 'dark' | undefined) => prev ?? 'light',
+    )
     expect(store.update('theme', fn)).toBe(true)
     expect(fn).toHaveBeenCalledWith(undefined)
     expect(seen.map((e) => e.code)).toEqual(['corrupt'])
@@ -127,7 +135,9 @@ describe('createStore: schema', () => {
 
   it('validates after expiry: expired entries are removed, not validated', () => {
     localStorage.setItem('app:theme', JSON.stringify({ v: 1, e: NOW - 1, d: 'blue' }))
-    const validate = vi.fn(theme['~standard'].validate)
+    const validate = vi.fn<(v: unknown) => StandardSchemaV1.Result<'light' | 'dark'>>(
+      theme['~standard'].validate as never,
+    )
     const { seen, onError } = errors()
     const store = createStore({
       namespace: 'app',
@@ -150,7 +160,9 @@ describe('createStore: schema', () => {
       schema: { theme, count },
       migrate: (old) => {
         const o = old as Record<string, unknown>
-        return 'theme' in o ? { theme: String(o.theme).toLowerCase() as never } : { count: o.count as never }
+        return 'theme' in o
+          ? { theme: String(o.theme).toLowerCase() as never }
+          : { count: o.count as never }
       },
       onError,
     })
@@ -220,10 +232,19 @@ describe('createStore: schema types', () => {
   })
 
   it('accepts a schema that matches an explicit S', () => {
-    createStore<{ theme: 'light' | 'dark'; n: number }>({ namespace: 'app', schema: { n: count } })
+    const store = createStore<{ theme: 'light' | 'dark'; n: number }>({
+      namespace: 'app',
+      schema: { n: count },
+    })
+    expectTypeOf(store.get('n')).toEqualTypeOf<number | undefined>()
+    expectTypeOf(createStore<{ n: number }>)
+      .parameter(0)
+      .toHaveProperty('schema')
+      .toEqualTypeOf<{ n?: StandardSchemaV1<unknown, number> } | undefined>()
   })
 
   it('rejects a schema that does not match an explicit S', () => {
+    expectTypeOf(count).not.toExtend<StandardSchemaV1<unknown, 'light' | 'dark'>>()
     // @ts-expect-error: `count` outputs a number, not a theme
     createStore<{ theme: 'light' | 'dark' }>({ namespace: 'app', schema: { theme: count } })
     // @ts-expect-error: no such key

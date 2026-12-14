@@ -24,7 +24,8 @@ const isNum = (x: unknown): x is number => typeof x === 'number'
 const isOptNum = (x: unknown): boolean => x === undefined || isNum(x)
 
 export function isEnvelope(x: unknown): x is Envelope {
-  if (typeof x !== 'object' || x === null || !('d' in x)) return false
+  // `Object(x)` has no `d` for primitives, `null` and `undefined`.
+  if (!('d' in Object(x))) return false
   const { v, e, a } = x as Envelope
   return isNum(v) && isOptNum(e) && isOptNum(a)
 }

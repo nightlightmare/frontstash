@@ -13,8 +13,9 @@ const subs = new Set<Sub>()
  */
 export function emit(s: StorageLike | null | undefined, k: string | null, source?: Source): void {
   // A copy: callbacks may (un)subscribe while we iterate.
+  // oxlint-disable-next-line unicorn/no-useless-spread -- the copy is the point
   for (const [ss, kk, cb] of [...subs]) {
-    if (ss === s && (k === null || k === kk)) {
+    if (ss === s && (!k || k === kk)) {
       try {
         cb(source ?? 'local')
       } catch (err) {
