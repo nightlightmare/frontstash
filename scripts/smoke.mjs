@@ -59,6 +59,12 @@ const storage = (m) => {
   const v2 = m.createStore({ namespace: 'mig', backend, version: 2, migrate })
   assert.equal(v2.get('n'), 2)
   assert.equal(data.get('mig:n'), '{"v":2,"d":2}')
+  // Stage 2: a server-side store reads a Cookie header and cannot write it.
+  const cookie = 'a=1; ck%3At=%7B%22v%22%3A1%2C%22d%22%3A%22dark%22%7D'
+  const ck = m.createStore({ namespace: 'ck', backend: m.cookieStorage({ cookie }) })
+  assert.equal(ck.get('t'), 'dark')
+  assert.equal(ck.set('t', 'light'), false)
+  assert.equal(m.cookieStorage().length, 0)
 }
 
 // One check per subpath; keep in sync with `exports`.

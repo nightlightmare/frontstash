@@ -70,6 +70,32 @@ describe('SSR (plain Node, no DOM)', () => {
     expect(seen).toEqual([new Date(0), 'local'])
   })
 
+  it('reads a Cookie header with cookieStorage and cannot write', async () => {
+    const { cookieStorage, createStore } = await import('../src/storage/index')
+    const codes: string[] = []
+    const store = createStore<{ theme: string }>({
+      namespace: 'app',
+      backend: cookieStorage({
+        cookie: 'x=1; app%3Atheme=%7B%22v%22%3A1%2C%22d%22%3A%22dark%22%7D',
+      }),
+      onError: (e) => codes.push(e.code),
+    })
+    expect(store.get('theme')).toBe('dark')
+    expect(store.keys()).toEqual(['theme'])
+    expect(store.set('theme', 'light')).toBe(false)
+    store.remove('theme')
+    expect(store.get('theme')).toBe('dark')
+    expect(codes).toEqual(['unavailable'])
+  })
+
+  it('treats cookieStorage() without a document as an empty snapshot', async () => {
+    const { cookieStorage } = await import('../src/storage/index')
+    const s = cookieStorage()
+    expect([s.length, s.key(0), s.getItem('a')]).toEqual([0, null, null])
+    expect(() => s.setItem('a', '1')).toThrow(TypeError)
+    expect(() => s.removeItem('a')).not.toThrow()
+  })
+
   it("drops writes with fallback: 'none'", async () => {
     const { createStore } = await import('../src/storage/index')
     const store = createStore<{ theme: string }>({ namespace: 'app', fallback: 'none' })

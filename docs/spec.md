@@ -150,7 +150,8 @@ function cookieStorage(opts?: CookieOptions): StorageLike;
   `cookie` it is a read-only snapshot of a request's `Cookie` header, so the server reads what the
   browser wrote through the same store. Names and values are `encodeURIComponent`ed; a write the
   browser drops (over ~4 KB) is thrown as `QuotaExceededError` so quota handling applies; writes to
-  a snapshot fail with `unavailable`. Only the local bus notifies (cookies have no events).
+  a snapshot fail with `unavailable`, while removals from it are no-ops (the store removes expired
+  entries while reading). Only the local bus notifies (cookies have no events).
 
 Record format: `{"v":1,"e":1735689600000,"d":<value>}`, where `v` holds the version, `e` the expiry time (optional), `d` the data. Compact and extensible.
 

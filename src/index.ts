@@ -8,9 +8,11 @@ export {
 } from './download/index'
 export { StashError, type StashErrorCode } from './shared/errors'
 export {
+  cookieStorage,
   createStore,
   isStorageAvailable,
   type Backend,
+  type CookieOptions,
   type StandardSchemaV1,
   type StorageLike,
   type Store,
