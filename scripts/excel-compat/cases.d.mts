@@ -21,3 +21,7 @@ export declare const rows: CompatRow[]
 export declare const columns: Column<CompatRow>[]
 export declare const filterOptions: (c: CompatCase) => string
 export declare const checkWorkbook: (data: Uint8Array) => string[]
+export declare const sheetName: string
+export declare const xlsxExportOptions: string
+export declare const xlsxImportOptions: string
+export declare const checkXlsxCsv: (csv: string) => string[]
