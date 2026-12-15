@@ -1,4 +1,4 @@
-# 26. `{ toXLSX }` size budget: 2.75 kB
+# 27. `{ toXLSX }` size budget: 2.75 kB
 
 Date: 2026-12-15 · Status: accepted; amends the `{ toXLSX }` budget of §5 and the stage-2 design
 (Q10)

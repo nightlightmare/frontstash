@@ -55,4 +55,4 @@ Details settled while implementing `toXLSX`; the spec (§4.4) is updated to matc
 - **Character limit** is counted after dropping forbidden characters, in UTF-16 code units, as
   Excel counts them.
 - **Size**: `{ toXLSX }` measures 2.71 kB, over the 2.2 kB budget; see
-  [ADR 26](0026-xlsx-size-budget.md).
+  [ADR 27](0027-xlsx-size-budget.md).
