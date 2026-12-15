@@ -69,6 +69,22 @@ describe('SSR (plain Node, no DOM)', () => {
     expect(createObjectURL).not.toHaveBeenCalled()
   })
 
+  it('makes saveStream resolve "unsupported" with a dev warning and cancel the stream', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const createObjectURL = vi.spyOn(URL, 'createObjectURL')
+    const { saveStream } = await import('../src/download/index')
+    const cancel = vi.fn<(reason: unknown) => void>()
+    const stream = new ReadableStream<string>({ cancel })
+    await expect(saveStream(stream, 'a.csv', { mime: 'text/csv' })).resolves.toBe('unsupported')
+    expect(cancel).toHaveBeenCalledWith(expect.any(TypeError))
+    expect(warn).toHaveBeenCalledWith('[frontstash] download skipped: no DOM')
+    expect(createObjectURL).not.toHaveBeenCalled()
+    const reason = new Error('stop')
+    await expect(
+      saveStream(new ReadableStream(), 'a.csv', { signal: AbortSignal.abort(reason) }),
+    ).rejects.toBe(reason)
+  })
+
   it('runs createStore in memory and reports storage as unavailable', async () => {
     const { createStore, isStorageAvailable } = await import('../src/storage/index')
     expect(isStorageAvailable('local')).toBe(false)
