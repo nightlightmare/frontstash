@@ -136,7 +136,7 @@ Facts looked up for this pass (2026-12-14):
   | `frontstash/csv` `{ parseCSV }`                          | 1.0 kB                     |
   | `frontstash/download` primitives                         | 0.6 kB (unchanged)         |
   | `frontstash/download` `{ downloadZip, toZip }`           | 1.55 kB (ADR 25)           |
-  | `frontstash/download` `{ saveStream }`                   | 0.7 kB                     |
+  | `frontstash/download` `{ saveStream }`                   | 0.9 kB (ADR 26)            |
   | `frontstash/download` `{ copyToClipboard }`              | 0.4 kB                     |
   | `frontstash/xlsx` `{ toXLSX }`                           | 2.2 kB                     |
   | full subpaths, root                                      | measured + small margin    |
@@ -605,7 +605,8 @@ Facts looked up for this pass (2026-12-14):
   `SecurityError` (cross-origin iframe) or a `TypeError` falls back: `'memory'` collects the
   stream into a Blob and calls `downloadFile` (`'downloaded'`); `'none'` cancels the stream and
   resolves `'unsupported'`. The user dismissing the picker (`AbortError`) cancels the stream and
-  resolves `'cancelled'`. A write error aborts the writable and rejects.
+  resolves `'cancelled'`. A write error aborts the writable and rejects. Details settled during
+  implementation (MIME parameters, `types: []`, the server path) are in ADR 26.
 - **Why:** Chromium is the only engine with the picker (facts above); Firefox and Safari need a
   fallback, and `'none'` lets apps refuse to buffer gigabytes.
 
