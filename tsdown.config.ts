@@ -6,6 +6,7 @@ export default defineConfig({
     storage: 'src/storage/index.ts',
     csv: 'src/csv/index.ts',
     download: 'src/download/index.ts',
+    xlsx: 'src/xlsx/index.ts',
   },
   format: ['esm', 'cjs'],
   dts: true,
