@@ -143,6 +143,16 @@ describe('saveStream with the File System Access API', () => {
     expect(clicks).toEqual([])
   })
 
+  it('still resolves when cancelling the stream fails', async () => {
+    rejectPicker(dom('AbortError'))
+    const stream = new ReadableStream({
+      cancel() {
+        throw new Error('cancel failed')
+      },
+    })
+    await expect(saveStream(stream, 'a.txt')).resolves.toBe('cancelled')
+  })
+
   it('rejects with signal.reason before calling the picker when already aborted', async () => {
     const { picker } = mockPicker()
     const reason = new Error('stop')

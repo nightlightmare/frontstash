@@ -29,7 +29,9 @@ test.describe('fallback download', () => {
     // Chromium has the picker; the native dialog cannot be driven, so remove it there to
     // exercise the same fallback Firefox and WebKit take natively.
     if (browserName === 'chromium')
-      await page.addInitScript(() => delete (window as Partial<Window>).showSaveFilePicker)
+      await page.addInitScript(
+        () => delete (window as { showSaveFilePicker?: unknown }).showSaveFilePicker,
+      )
     await open(page)
   })
 
