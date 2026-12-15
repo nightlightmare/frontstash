@@ -2,12 +2,23 @@
 import * as fc from 'fast-check'
 import { inflateRawSync } from 'node:zlib'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { codec, decode } from '../../src/storage/codec'
+import { codec as make, type Encode } from '../../src/storage/codec'
 import { serialize } from '../../src/shared/serialize'
 
 afterEach(() => vi.unstubAllGlobals())
 
 const text = (b: Uint8Array): string => new TextDecoder().decode(b)
+
+const K = 'ns:key'
+type Opts = Parameters<typeof make>[0]
+/** The encoder for `o`, bound to the full key `K`. */
+const codec = (o: Opts): ((v: unknown) => ReturnType<Encode>) | undefined => {
+  const encode = make(o)[0]
+  return encode && ((v) => encode(v, K))
+}
+/** The decoder of a store with `deserialize` and no `encrypt`, for the full key `K`. */
+const decode = (d: unknown, c: number, deserialize?: (s: string) => unknown): Promise<unknown> =>
+  make(deserialize ? { deserialize } : {})[1](d, c, K)
 const big = { list: Array.from({ length: 200 }, (_, i) => ({ id: i, name: 'item' })) }
 
 describe('codec', () => {
@@ -80,7 +91,9 @@ describe('codec', () => {
 
   it('rejects unknown flags and damaged data', async () => {
     const [d] = await codec({ compress: true })!('small')
-    await expect(decode(d, 2)).rejects.toThrow('[frontstash] codec flags 2')
+    await expect(decode(d, 4)).rejects.toThrow('[frontstash] codec flags 4')
+    // An encrypted record where no key is configured.
+    await expect(decode(d, 2)).rejects.toThrow(TypeError)
     await expect(decode(d, 1)).rejects.toThrow(Error)
     await expect(decode(Uint8Array.of(0x7b), 0)).rejects.toThrow(SyntaxError)
     await expect(decode('not bytes', 0)).rejects.toThrow(SyntaxError)
@@ -139,4 +152,41 @@ describe('codec properties', () => {
       { numRuns: 300 },
     )
   })
+
+  it('encrypt → decrypt is the identity, and the ciphertext never holds the plaintext', async () => {
+    const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 128 }, false, [
+      'encrypt',
+      'decrypt',
+    ])
+    const [encodeBoth, decodeBoth] = make({ encrypt: { key }, compress: { minSize: 64 } })
+    const [encodeOnly, decodeOnly] = make({ encrypt: { key } })
+    await fc.assert(
+      fc.asyncProperty(value, async (v) => {
+        const plain = new TextEncoder().encode(serialize(v))
+        const pairs = [
+          [encodeOnly!, decodeOnly],
+          [encodeBoth!, decodeBoth],
+        ] as const
+        await Promise.all(
+          pairs.map(async ([enc, dec]) => {
+            const [d, c] = await enc(v, K)
+            expect(c & 2).toBe(2)
+            // Below 8 bytes a chance match in random-looking bytes is not negligible.
+            expect(plain.length < 8 || !contains(d, plain)).toBe(true)
+            expect(await dec(d, c, K)).toStrictEqual(v)
+          }),
+        )
+      }),
+      { numRuns: 200 },
+    )
+  })
 })
+
+/** Whether `needle` occurs in `hay` as a byte sequence. */
+function contains(hay: Uint8Array, needle: Uint8Array): boolean {
+  outer: for (let i = 0; i + needle.length <= hay.length; i++) {
+    for (let j = 0; j < needle.length; j++) if (hay[i + j] !== needle[j]) continue outer
+    return true
+  }
+  return false
+}

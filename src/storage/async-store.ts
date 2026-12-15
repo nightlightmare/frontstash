@@ -1,7 +1,7 @@
 // Storage operations run one after another on purpose: each depends on the previous one.
 /* oxlint-disable no-await-in-loop */
 import { StashError, type StashErrorCode } from '../shared/errors'
-import { codec, decode } from './codec'
+import { codec } from './codec'
 import { isEnvelope, isExpired, ttlToMs, type Envelope } from './envelope'
 import { isQuotaError } from './evict'
 import { idb, type Kv } from './idb'
@@ -114,14 +114,13 @@ export function createAsyncStore<S extends Record<string, unknown>>(
     onQuotaExceeded,
     onError,
     schema,
-    deserialize,
   } = opts
   if (!namespace || namespace.includes(':')) {
     throw new TypeError(`[frontstash] invalid namespace: "${namespace}"`)
   }
   const prefix = `${namespace}:`
   const lru = onQuotaExceeded === 'evict-lru'
-  const encode = codec(opts)
+  const [encode, decode] = codec(opts)
   let ready: Promise<Kv> | undefined
 
   /** Reports `code` for `what` (a key or a database) to `onError` and returns the error. */
@@ -190,9 +189,12 @@ export function createAsyncStore<S extends Record<string, unknown>>(
     // Codec records are decoded by their own flags, whatever this store's options (ADR 18).
     if (env.c != null) {
       try {
-        d = await decode(d, env.c, deserialize)
+        d = await decode(d, env.c, k)
       } catch (err) {
-        return void (loud && report('corrupt', k, err))
+        // A key provider that failed is reported even by scans; anything else is corrupt data.
+        return void (err instanceof StashError
+          ? report('unavailable', k, err.cause)
+          : loud && report('corrupt', k, err))
       }
     }
     if (env.v < version) {
@@ -249,8 +251,16 @@ export function createAsyncStore<S extends Record<string, unknown>>(
 
   const write = async (s: Kv, k: string, value: unknown, e?: number): Promise<boolean> => {
     if (value === undefined) return del(s, k)
-    // A binary value under a codec rejects with a TypeError, like a DataCloneError.
-    const [d, c] = encode ? await encode(value) : [value]
+    let d = value
+    let c: number | undefined
+    try {
+      if (encode) [d, c] = await encode(value, k)
+    } catch (err) {
+      // A binary value under a codec rejects with a TypeError, like a DataCloneError; an
+      // encryption that cannot run fails the write and writes nothing (ADR 18).
+      if (!(err instanceof StashError)) throw err
+      return !report('unavailable', k, err.cause)
+    }
     const env = pack(d, e, c)
     for (let first = true; ; first = false) {
       try {
