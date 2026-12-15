@@ -327,6 +327,11 @@ describe('toXLSX: sheet name', () => {
   })
 })
 
+/** `n` rows whose only value is empty, so they write no cells. */
+function* emptyRows(n: number) {
+  for (let i = 0; i < n; i++) yield { a: null }
+}
+
 describe('toXLSX: limits', () => {
   it('rejects more than 16 384 columns', async () => {
     const columns = Array.from({ length: 16385 }, (_, i) => ({ header: `c${i}` }))
@@ -344,15 +349,15 @@ describe('toXLSX: limits', () => {
     )
   })
 
-  it('rejects more than 1 048 576 rows, the header included', async () => {
-    function* rows(n: number) {
-      for (let i = 0; i < n; i++) yield { a: null }
-    }
+  // Two passes over a million (empty, so cheap) rows: slow under coverage instrumentation.
+  it('rejects more than 1 048 576 rows, the header included', { timeout: 60_000 }, async () => {
     const columns = [{ key: 'a' as const, header: 'A' }]
     await expect(
-      toXLSX(rows(1048576), { columns, header: false, compress: false }),
+      toXLSX(emptyRows(1048576), { columns, header: false, compress: false }),
     ).resolves.toBeInstanceOf(Blob)
-    await expect(toXLSX(rows(1048576), { columns, compress: false })).rejects.toThrow(RangeError)
+    await expect(toXLSX(emptyRows(1048576), { columns, compress: false })).rejects.toThrow(
+      RangeError,
+    )
   })
 })
 

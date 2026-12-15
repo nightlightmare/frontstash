@@ -69,7 +69,7 @@ const serial = (d: Date): number => {
 }
 
 describe('toXLSX read back with SheetJS', () => {
-  it('gives the same values', async () => {
+  it('gives the same values', { timeout: 30_000 }, async () => {
     await fc.assert(
       fc.asyncProperty(rows, fc.boolean(), async (data, compress) => {
         const objects = data.map((r) => Object.fromEntries(KEYS.map((k, i) => [k, r[i]])))
