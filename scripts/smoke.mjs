@@ -53,15 +53,20 @@ const download = async (m) => {
   assert.deepEqual([...bytes.subarray(0, 4)], [0x50, 0x4b, 3, 4])
   assert.equal(new TextDecoder().decode(bytes.subarray(30, 35)), 'a.txt')
   // No DOM: downloads are no-ops and must not throw.
+  // The warning is synchronous; the clipboard result is awaited after console.warn is restored.
   const warn = console.warn
   console.warn = () => {}
+  let copied
   try {
     m.downloadFile('x', 'a.txt')
     m.downloadURL('/a')
     assert.equal(await m.downloadZip([], 'a.zip'), undefined)
+    assert.equal(await m.saveStream(new ReadableStream(), 'a.csv'), 'unsupported')
+    copied = m.copyToClipboard('x')
   } finally {
     console.warn = warn
   }
+  assert.equal(await copied, false)
 }
 
 const xlsx = async (m) => {

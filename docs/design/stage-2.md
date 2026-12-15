@@ -130,14 +130,14 @@ Facts looked up for this pass (2026-12-14):
   | Entry                                                    | Budget                     |
   | -------------------------------------------------------- | -------------------------- |
   | `frontstash/storage` `{ createStore }`                   | 2.2 kB (unchanged, ADR 13) |
-  | `frontstash/storage` `{ createAsyncStore }`              | 2.8 kB                     |
+  | `frontstash/storage` `{ createAsyncStore }`              | 3.35 kB (ADR 18; was 2.8)  |
   | `frontstash/storage` `{ cookieStorage }`                 | 0.5 kB                     |
   | `frontstash/csv` `{ toCSV, toCSVStream, escapeCsvCell }` | 1.2 kB (unchanged)         |
   | `frontstash/csv` `{ parseCSV }`                          | 1.0 kB                     |
   | `frontstash/download` primitives                         | 0.6 kB (unchanged)         |
   | `frontstash/download` `{ downloadZip, toZip }`           | 1.55 kB (ADR 25)           |
-  | `frontstash/download` `{ saveStream }`                   | 0.7 kB                     |
-  | `frontstash/download` `{ copyToClipboard }`              | 0.4 kB                     |
+  | `frontstash/download` `{ saveStream }`                   | 0.9 kB (ADR 26)            |
+  | `frontstash/download` `{ copyToClipboard }`              | 0.47 kB (ADR 23 amendment) |
   | `frontstash/xlsx` `{ toXLSX }`                           | 2.75 kB (ADR 27)           |
   | full subpaths, root                                      | measured + small margin    |
 
@@ -605,7 +605,8 @@ Facts looked up for this pass (2026-12-14):
   `SecurityError` (cross-origin iframe) or a `TypeError` falls back: `'memory'` collects the
   stream into a Blob and calls `downloadFile` (`'downloaded'`); `'none'` cancels the stream and
   resolves `'unsupported'`. The user dismissing the picker (`AbortError`) cancels the stream and
-  resolves `'cancelled'`. A write error aborts the writable and rejects.
+  resolves `'cancelled'`. A write error aborts the writable and rejects. Details settled during
+  implementation (MIME parameters, `types: []`, the server path) are in ADR 26.
 - **Why:** Chromium is the only engine with the picker (facts above); Firefox and Safari need a
   fallback, and `'none'` lets apps refuse to buffer gigabytes.
 

@@ -53,6 +53,15 @@ describe('SSR (plain Node, no DOM)', () => {
     expect(createObjectURL).not.toHaveBeenCalled()
   })
 
+  it('resolves copyToClipboard to false with a dev warning', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { copyToClipboard } = await import('../src/download/index')
+    await expect(copyToClipboard('x')).resolves.toBe(false)
+    await expect(copyToClipboard(new Blob(['x']))).resolves.toBe(false)
+    expect(warn).toHaveBeenCalledTimes(2)
+    expect(warn).toHaveBeenCalledWith('[frontstash] clipboard skipped: no DOM')
+  })
+
   it('builds a ZIP with toZip and makes downloadZip a no-op', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const createObjectURL = vi.spyOn(URL, 'createObjectURL')
@@ -90,6 +99,22 @@ describe('SSR (plain Node, no DOM)', () => {
     const root = await import('../src/index')
     expect(root).not.toHaveProperty('toXLSX')
     expect(root).not.toHaveProperty('downloadXLSX')
+  })
+
+  it('makes saveStream resolve "unsupported" with a dev warning and cancel the stream', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const createObjectURL = vi.spyOn(URL, 'createObjectURL')
+    const { saveStream } = await import('../src/download/index')
+    const cancel = vi.fn<(reason: unknown) => void>()
+    const stream = new ReadableStream<string>({ cancel })
+    await expect(saveStream(stream, 'a.csv', { mime: 'text/csv' })).resolves.toBe('unsupported')
+    expect(cancel).toHaveBeenCalledWith(expect.any(TypeError))
+    expect(warn).toHaveBeenCalledWith('[frontstash] download skipped: no DOM')
+    expect(createObjectURL).not.toHaveBeenCalled()
+    const reason = new Error('stop')
+    await expect(
+      saveStream(new ReadableStream(), 'a.csv', { signal: AbortSignal.abort(reason) }),
+    ).rejects.toBe(reason)
   })
 
   it('runs createStore in memory and reports storage as unavailable', async () => {

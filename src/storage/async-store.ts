@@ -1,6 +1,7 @@
 // Storage operations run one after another on purpose: each depends on the previous one.
 /* oxlint-disable no-await-in-loop */
 import { StashError, type StashErrorCode } from '../shared/errors'
+import { codec } from './codec'
 import { isEnvelope, isExpired, ttlToMs, type Envelope } from './envelope'
 import { isQuotaError } from './evict'
 import { idb, type Kv } from './idb'
@@ -119,6 +120,7 @@ export function createAsyncStore<S extends Record<string, unknown>>(
   }
   const prefix = `${namespace}:`
   const lru = onQuotaExceeded === 'evict-lru'
+  const [encode, decode] = codec(opts)
   let ready: Promise<Kv> | undefined
 
   /** Reports `code` for `what` (a key or a database) to `onError` and returns the error. */
@@ -184,6 +186,17 @@ export function createAsyncStore<S extends Record<string, unknown>>(
     const key = k.slice(prefix.length)
     if (isExpired(env, Date.now())) return void (await del(s, k))
     let d = env.d
+    // Codec records are decoded by their own flags, whatever this store's options (ADR 18).
+    if (env.c != null) {
+      try {
+        d = await decode(d, env.c, k)
+      } catch (err) {
+        // A key provider that failed is reported even by scans; anything else is corrupt data.
+        return void (err instanceof StashError
+          ? report('unavailable', k, err.cause)
+          : loud && report('corrupt', k, err))
+      }
+    }
     if (env.v < version) {
       try {
         const patch: Record<string, unknown> = migrate?.({ [key]: d }, env.v) ?? {}
@@ -204,11 +217,12 @@ export function createAsyncStore<S extends Record<string, unknown>>(
     return [env as Envelope, d]
   }
 
-  const pack = (d: unknown, e?: number): Envelope => {
+  const pack = (d: unknown, e?: number, c?: number): Envelope => {
     const env = { v: version } as Envelope
     // An expiry is a timestamp, never 0.
     if (e) env.e = e
     if (lru) env.a = Date.now()
+    if (c != null) env.c = c
     env.d = d
     return env
   }
@@ -237,7 +251,17 @@ export function createAsyncStore<S extends Record<string, unknown>>(
 
   const write = async (s: Kv, k: string, value: unknown, e?: number): Promise<boolean> => {
     if (value === undefined) return del(s, k)
-    const env = pack(value, e)
+    let d = value
+    let c: number | undefined
+    try {
+      if (encode) [d, c] = await encode(value, k)
+    } catch (err) {
+      // A binary value under a codec rejects with a TypeError, like a DataCloneError; an
+      // encryption that cannot run fails the write and writes nothing (ADR 18).
+      if (!(err instanceof StashError)) throw err
+      return !report('unavailable', k, err.cause)
+    }
+    const env = pack(d, e, c)
     for (let first = true; ; first = false) {
       try {
         await s.put(k, env)
@@ -263,7 +287,7 @@ export function createAsyncStore<S extends Record<string, unknown>>(
       const [env, value] = live
       // Refresh the access time at most once a minute (ADR 9); recording the use is best effort.
       if (lru && Date.now() - (env.a ?? 0) > 60e3)
-        await s.put(k, pack(env.d, env.e)).catch(() => {})
+        await s.put(k, pack(env.d, env.e, env.c)).catch(() => {})
       return value
     },
     async set(key, value, o) {

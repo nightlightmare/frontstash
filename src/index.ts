@@ -10,12 +10,14 @@ export {
   type ParseResult,
 } from './csv/index'
 export {
+  copyToClipboard,
   downloadCSV,
   downloadFile,
   downloadJSON,
   downloadURL,
   downloadZip,
   sanitizeFilename,
+  saveStream,
   toZip,
   type ZipEntry,
   type ZipOptions,

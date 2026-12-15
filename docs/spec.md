@@ -146,7 +146,11 @@ function cookieStorage(opts?: CookieOptions): StorageLike;
   `crypto.subtle` an encrypting store fails closed (`set` → `false`, `onError('unavailable')`). A
   wrong key or tampered data is `corrupt`. Records are decoded by their own flags, so plaintext
   records stay readable after encryption is enabled. A top-level `Blob`/`ArrayBuffer`/typed array
-  under a codec rejects with a `TypeError`.
+  under a codec rejects with a `TypeError`. Codec records always have `c` (`0` when stored
+  uncompressed); `serialize`/`deserialize` apply to the value, not the envelope, and only to codec
+  records. `CompressionStream` without `'deflate-raw'` counts as missing. A key provider that rejects is
+  `unavailable` (the operation fails softly, the next call retries); `v`, `e`, `a` stay in clear,
+  so expiry and LRU work without the key.
 - **Cookies (ADR 19).** `cookieStorage()` is a `StorageLike` over `document.cookie`; with
   `cookie` it is a read-only snapshot of a request's `Cookie` header, so the server reads what the
   browser wrote through the same store. Names and values are `encodeURIComponent`ed; a write the
@@ -265,13 +269,15 @@ function copyToClipboard(data: string | Blob): Promise<boolean>;
   stored. Times: `lastModified`, else `File.lastModified`, else now, as MS-DOS local time clamped to
   1980–2107. No ZIP64: more than 65 535 entries or 4 GiB → `RangeError`. Strings are UTF-8.
   `downloadZip` saves `application/zip` through `downloadFile`.
-- **Streaming save.** `showSaveFilePicker` (Chromium only) is called before any `await`, with the
-  sanitized name and `types` built from `mime` and the extension; the stream (strings UTF-8
+- **Streaming save (ADR 26).** `showSaveFilePicker` (Chromium only) is called before any
+  `await`, with the sanitized name and `types` built from `mime` (parameters dropped) and the
+  extension (`[]` when either is missing or the picker would reject it); the stream (strings UTF-8
   encoded) is piped into `createWritable()` → `'saved'`. A dismissed picker (`AbortError`) cancels
   the stream → `'cancelled'`. A missing API, `SecurityError` or `TypeError` from the picker falls
-  back: `'memory'` collects the stream into a Blob and calls `downloadFile` → `'downloaded'`;
-  `'none'` cancels the stream → `'unsupported'`. A write error aborts the writable (no partial file)
-  and rejects.
+  back: `'memory'` collects the stream into a Blob and downloads it like `downloadFile` →
+  `'downloaded'`; `'none'` cancels the stream → `'unsupported'`. A write error or a failing source
+  aborts the writable (no partial file), cancels the source and rejects; other picker or
+  `createWritable` errors cancel the source and reject.
 - **Clipboard.** A string goes to `navigator.clipboard.writeText`; when the API is missing it is
   copied synchronously with `execCommand('copy')` from a temporary read-only off-screen
   `<textarea>` (selection and focus restored); when `writeText` rejects, the same fallback is tried
@@ -279,8 +285,8 @@ function copyToClipboard(data: string | Blob): Promise<boolean>;
   when empty), with no fallback. Resolves `true` on success, `false` otherwise; never rejects.
 - **Signals.** An aborted `signal` rejects with `signal.reason` before any side effect; a later
   abort cancels the source stream, aborts the writable, and never starts a download.
-- **Server.** `downloadZip`, `saveStream` (`'unsupported'`) and `copyToClipboard` (`false`) are
-  no-ops with the dev warning; `toZip` works in any runtime.
+- **Server.** `downloadZip`, `saveStream` (`'unsupported'`, the stream is cancelled as with
+  `fallback: 'none'`) and `copyToClipboard` (`false`) are no-ops with the dev warning; `toZip` works in any runtime.
 
 ### 4.4 `frontstash/xlsx` (stage 2, ADR 22)
 
@@ -366,7 +372,7 @@ frontstash/
 - **CSV delimiter choice:** if the locale's decimal separator is a comma, `;` is used. This is how Excel behaves, and it is detected via `Intl` without locale tables.
 - **CSV injection protection** follows the OWASP recommendation: a `'` prefix for values starting with dangerous characters. Numbers (type `number`) are not escaped, so negative numbers stay numbers.
 - **Downloads:** `revokeObjectURL` is called via `setTimeout(…, 0)` after `click`, and for Safari with a ~1 s delay. The `<a>` element is added to the DOM, otherwise Firefox does not download.
-- **Size budget:** storage ≤ 2.2 kB (2 kB before v0.3, see ADR 13), csv ≤ 1.2 kB, download ≤ 0.6 kB min+gzip. A module budget applies to its typical import (e.g. download without `downloadCSV`, which pulls in the CSV writer); the full subpath and the root entry have their own limits in `size-limit`. Stage 2 keeps those and adds typical-import budgets for new headline functions: `{ createAsyncStore }` ≤ 2.8 kB, `{ cookieStorage }` ≤ 0.5 kB, `{ parseCSV }` ≤ 1.0 kB, `{ downloadZip, toZip }` ≤ 1.55 kB (ADR 25), `{ saveStream }` ≤ 0.7 kB, `{ copyToClipboard }` ≤ 0.4 kB, `{ toXLSX }` ≤ 2.75 kB (ADR 27). `schema` must fit the 2.2 kB `createStore` budget (ADR 16).
+- **Size budget:** storage ≤ 2.2 kB (2 kB before v0.3, see ADR 13), csv ≤ 1.2 kB, download ≤ 0.6 kB min+gzip. A module budget applies to its typical import (e.g. download without `downloadCSV`, which pulls in the CSV writer); the full subpath and the root entry have their own limits in `size-limit`. Stage 2 keeps those and adds typical-import budgets for new headline functions: `{ createAsyncStore }` ≤ 3.35 kB with compression and encryption (2.8 kB before them, ADR 18), `{ cookieStorage }` ≤ 0.5 kB, `{ parseCSV }` ≤ 1.0 kB, `{ downloadZip, toZip }` ≤ 1.55 kB (ADR 25), `{ saveStream }` ≤ 0.9 kB (ADR 26), `{ copyToClipboard }` ≤ 0.47 kB (0.4 kB before ADR 23's amendment), `{ toXLSX }` ≤ 2.75 kB (ADR 27). `schema` must fit the 2.2 kB `createStore` budget (ADR 16).
 - **Stage 2 general rules** (design log `docs/design/stage-2.md`): additive changes only; no new `StashError` codes; programmer errors throw, environment failures never do; long-running or user-waiting operations take `opts.signal`; listeners and channels live only while subscribed; nothing is polyfilled, missing APIs take the documented fallback; the root entry re-exports everything except `frontstash/xlsx`.
 
 ## 6. Test plan
