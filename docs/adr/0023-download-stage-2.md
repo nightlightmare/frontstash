@@ -27,6 +27,29 @@ and `copyToClipboard` with an `execCommand` fallback. `showSaveFilePicker` exist
   when the API is missing or rejects; Blobs use `ClipboardItem` only. Never rejects.
 - On the server all four are no-ops with the dev warning; `toZip` works anywhere.
 
+## Amendment: clipboard implementation and size (2026-12-14)
+
+- A missing `navigator.clipboard` (or `writeText`/`write`) throws synchronously inside the `try`,
+  so the `execCommand` fallback still runs before the first `await`, inside the user gesture. The
+  textarea is focused explicitly before `select()` (engines differ on whether `select()` focuses).
+  `execCommand` throwing or returning `false` resolves `false`; in a `finally` the element is
+  removed, every selection range is restored, and the previously focused element is focused last:
+  in Chromium a focused input's own selection is held by the input, not by the document ranges, and
+  `removeAllRanges()` after the focus collapsed it (found by the e2e test).
+- The Blob is re-wrapped as `new Blob([blob], { type })` with the item's type: Chromium rejects a
+  `ClipboardItem` whose Blob type differs from its key, so an untyped Blob failed as `text/plain`.
+  Wrapping does not copy the bytes.
+- **Budget:** `{ copyToClipboard }` measures **459 B**; the budget moves from 0.4 kB to
+  **0.47 kB**. After compaction (one `try` for both data kinds, the missing API handled by the same
+  `catch`) the required dev warning alone costs 54 B (`devWarn` with its `NODE_ENV` guard),
+  restoring all selection ranges rather than the first ~27 B and the Chromium Blob re-typing
+  ~17 B; none can go without dropping specified behaviour. The full `frontstash/download` limit
+  moves from 1.7 kB to 1.95 kB (measured 1.91 kB) and the root from 6.75 kB to 7 kB (measured
+  6.94 kB).
+  Merged after `downloadZip` (ADR 25) and async-store compression (ADR 18): with all three, the
+  full `frontstash/download` measures 2.84 kB (limit 2.6 → 2.95 kB) and the root 8.07 kB
+  (limit 7.9 → 8.25 kB).
+
 ## Alternatives considered
 
 - A service-worker streaming fallback (StreamSaver-style): needs a hosted worker; too heavy.

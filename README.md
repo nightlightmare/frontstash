@@ -185,14 +185,31 @@ const blob = await toZip(files, { compress: false }) // also works in Node, Bun 
 
 No dependencies: entries are deflated with the browser's `CompressionStream` when that makes them smaller, and stored otherwise. Names are UTF-8; `/` and `\` make folders, `..` and `.` segments are dropped and each segment is sanitized, so nothing escapes the extraction folder; a repeated path becomes `name (2).ext`. Aborting `signal` rejects with its reason and nothing is downloaded. Archives are limited to 65 535 entries and 4 GiB (no ZIP64): beyond that `toZip` rejects with a `RangeError`.
 
+## Copy to clipboard
+
+```ts
+import { copyToClipboard } from 'frontstash/download'
+
+button.addEventListener('click', async () => {
+  const ok = await copyToClipboard(shareLink) // true or false, never throws
+  toast(ok ? 'Copied' : 'Press Ctrl+C to copy')
+})
+
+await copyToClipboard(new Blob([html], { type: 'text/html' }))
+```
+
+**Call it from a user gesture** (a click or key handler), before any `await`: browsers only let a page write to the clipboard right after the user interacts with it.
+
+Text goes through `navigator.clipboard.writeText`. Where that API is missing (plain `http:` pages, old browsers) or refuses, the text is copied the old way, with `document.execCommand('copy')` from a temporary hidden `<textarea>`; the page's focus and selection are put back afterwards. A Blob is written as a `ClipboardItem` of its own type (`text/plain` when it has none) and has no fallback. Only `text/plain`, `text/html` and `image/png` are portable clipboard types: other types fail in some browsers, and the call resolves `false`. On the server it resolves `false` with a dev warning.
+
 ## API
 
-| Import                | Functions                                                                                                |
-| --------------------- | -------------------------------------------------------------------------------------------------------- |
-| `frontstash/storage`  | `createStore`, `createAsyncStore`, `isStorageAvailable`, `cookieStorage`                                 |
-| `frontstash/csv`      | `toCSV`, `toCSVStream`, `escapeCsvCell`, `parseCSV`                                                      |
-| `frontstash/download` | `downloadFile`, `downloadJSON`, `downloadCSV`, `downloadURL`, `sanitizeFilename`, `toZip`, `downloadZip` |
-| `frontstash`          | everything above, plus `StashError`                                                                      |
+| Import                | Functions                                                                                                                   |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `frontstash/storage`  | `createStore`, `createAsyncStore`, `isStorageAvailable`, `cookieStorage`                                                    |
+| `frontstash/csv`      | `toCSV`, `toCSVStream`, `escapeCsvCell`, `parseCSV`                                                                         |
+| `frontstash/download` | `downloadFile`, `downloadJSON`, `downloadCSV`, `downloadURL`, `sanitizeFilename`, `toZip`, `downloadZip`, `copyToClipboard` |
+| `frontstash`          | everything above, plus `StashError`                                                                                         |
 
 ### `frontstash/storage`
 
@@ -347,6 +364,7 @@ interface ZipEntry { name: string; data: string | Blob | ArrayBuffer | ArrayBuff
 interface ZipOptions { compress?: boolean; signal?: AbortSignal } // compress defaults to true
 toZip(files: Iterable<ZipEntry | File>, opts?: ZipOptions): Promise<Blob> // application/zip
 downloadZip(files: Iterable<ZipEntry | File>, filename: string, opts?: ZipOptions): Promise<void>
+copyToClipboard(data: string | Blob): Promise<boolean> // see "Copy to clipboard"
 ```
 
 Entry times are `lastModified`, else `File.lastModified`, else now, stored as local MS-DOS time clamped to 1980–2107.
@@ -355,7 +373,7 @@ Entry times are `lastModified`, else `File.lastModified`, else now, stored as lo
 
 ## SSR (Next.js, Nuxt)
 
-Every subpath is safe to import and call on the server: stores fall back to memory and `download*` calls do nothing. Read stored values in the browser after hydration so the server and the first client render agree. [`examples/`](examples) has minimal Next.js (app router) and Nuxt apps showing this; CI builds both and checks their server-rendered HTML.
+Every subpath is safe to import and call on the server: stores fall back to memory, `download*` calls do nothing and `copyToClipboard` resolves `false`. Read stored values in the browser after hydration so the server and the first client render agree. [`examples/`](examples) has minimal Next.js (app router) and Nuxt apps showing this; CI builds both and checks their server-rendered HTML.
 
 ```tsx
 'use client'
@@ -436,6 +454,7 @@ prefs().set('theme', 'dark', { ttl: '30d' })
 | `frontstash/csv` (`parseCSV`)                  | < 1.0 kB  |
 | `frontstash/download` (without `downloadCSV`)  | < 0.6 kB  |
 | `frontstash/download` (`downloadZip`, `toZip`) | < 1.55 kB |
+| `frontstash/download` (`copyToClipboard`)      | < 0.47 kB |
 
 ## License
 

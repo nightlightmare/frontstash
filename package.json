@@ -5,6 +5,7 @@
   "keywords": [
     "blob",
     "bom",
+    "clipboard",
     "csv",
     "csv-injection",
     "csv-parser",
@@ -184,15 +185,22 @@
       "gzip": true
     },
     {
+      "name": "frontstash/download { copyToClipboard }",
+      "path": "dist/download.js",
+      "import": "{ copyToClipboard }",
+      "limit": "0.47 kB",
+      "gzip": true
+    },
+    {
       "name": "frontstash/download",
       "path": "dist/download.js",
-      "limit": "2.6 kB",
+      "limit": "2.95 kB",
       "gzip": true
     },
     {
       "name": "frontstash",
       "path": "dist/index.js",
-      "limit": "7.9 kB",
+      "limit": "8.25 kB",
       "gzip": true
     }
   ],

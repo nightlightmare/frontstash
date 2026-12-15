@@ -52,6 +52,15 @@ describe('SSR (plain Node, no DOM)', () => {
     expect(createObjectURL).not.toHaveBeenCalled()
   })
 
+  it('resolves copyToClipboard to false with a dev warning', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { copyToClipboard } = await import('../src/download/index')
+    await expect(copyToClipboard('x')).resolves.toBe(false)
+    await expect(copyToClipboard(new Blob(['x']))).resolves.toBe(false)
+    expect(warn).toHaveBeenCalledTimes(2)
+    expect(warn).toHaveBeenCalledWith('[frontstash] clipboard skipped: no DOM')
+  })
+
   it('builds a ZIP with toZip and makes downloadZip a no-op', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const createObjectURL = vi.spyOn(URL, 'createObjectURL')
