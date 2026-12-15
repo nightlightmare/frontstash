@@ -185,6 +185,13 @@
       "gzip": true
     },
     {
+      "name": "frontstash/download { saveStream }",
+      "path": "dist/download.js",
+      "import": "{ saveStream }",
+      "limit": "0.9 kB",
+      "gzip": true
+    },
+    {
       "name": "frontstash/download { copyToClipboard }",
       "path": "dist/download.js",
       "import": "{ copyToClipboard }",
@@ -194,13 +201,13 @@
     {
       "name": "frontstash/download",
       "path": "dist/download.js",
-      "limit": "2.95 kB",
+      "limit": "3.25 kB",
       "gzip": true
     },
     {
       "name": "frontstash",
       "path": "dist/index.js",
-      "limit": "8.5 kB",
+      "limit": "8.8 kB",
       "gzip": true
     }
   ],

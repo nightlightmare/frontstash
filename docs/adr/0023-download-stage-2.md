@@ -1,6 +1,7 @@
 # 23. Download stage 2: `AbortSignal`, ZIP, streaming save, clipboard
 
-Date: 2026-12-14 · Status: accepted; extends [ADR 3](0003-download-behaviour.md)
+Date: 2026-12-14 · Status: accepted; extends [ADR 3](0003-download-behaviour.md); `saveStream` details in
+[ADR 26](0026-save-stream-details-and-size-budget.md)
 
 ## Context
 

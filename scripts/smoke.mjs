@@ -61,6 +61,7 @@ const download = async (m) => {
     m.downloadFile('x', 'a.txt')
     m.downloadURL('/a')
     assert.equal(await m.downloadZip([], 'a.zip'), undefined)
+    assert.equal(await m.saveStream(new ReadableStream(), 'a.csv'), 'unsupported')
     copied = m.copyToClipboard('x')
   } finally {
     console.warn = warn

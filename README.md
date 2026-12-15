@@ -185,6 +185,21 @@ const blob = await toZip(files, { compress: false }) // also works in Node, Bun 
 
 No dependencies: entries are deflated with the browser's `CompressionStream` when that makes them smaller, and stored otherwise. Names are UTF-8; `/` and `\` make folders, `..` and `.` segments are dropped and each segment is sanitized, so nothing escapes the extraction folder; a repeated path becomes `name (2).ext`. Aborting `signal` rejects with its reason and nothing is downloaded. Archives are limited to 65 535 entries and 4 GiB (no ZIP64): beyond that `toZip` rejects with a `RangeError`.
 
+### Large files
+
+```ts
+import { toCSVStream } from 'frontstash/csv'
+import { saveStream } from 'frontstash/download'
+
+button.onclick = async () => {
+  // Call it directly from the click handler: no `await` before it, the picker needs the click.
+  const result = await saveStream(toCSVStream(rows), 'orders.csv', { mime: 'text/csv', signal })
+  // 'saved' | 'downloaded' | 'cancelled' | 'unsupported'
+}
+```
+
+`saveStream` takes a `ReadableStream` of strings (written as UTF-8) or bytes. In Chromium it opens the "Save as" picker (`showSaveFilePicker`) and writes chunks straight to disk, so a multi-gigabyte export never sits in memory: `'saved'`, or `'cancelled'` when the user closes the picker. Firefox and Safari have no picker; there, and in cross-origin iframes, the stream is collected into a Blob in memory and downloaded as usual: `'downloaded'`. Pass `fallback: 'none'` to refuse buffering: the stream is cancelled and the call resolves `'unsupported'`, so you can offer something else (a server-side export, a smaller range). On abort or a write error the half-written file is discarded, the source is cancelled and the promise rejects. On the server it resolves `'unsupported'` with a dev warning.
+
 ## Copy to clipboard
 
 ```ts
@@ -204,12 +219,12 @@ Text goes through `navigator.clipboard.writeText`. Where that API is missing (pl
 
 ## API
 
-| Import                | Functions                                                                                                                   |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `frontstash/storage`  | `createStore`, `createAsyncStore`, `isStorageAvailable`, `cookieStorage`                                                    |
-| `frontstash/csv`      | `toCSV`, `toCSVStream`, `escapeCsvCell`, `parseCSV`                                                                         |
-| `frontstash/download` | `downloadFile`, `downloadJSON`, `downloadCSV`, `downloadURL`, `sanitizeFilename`, `toZip`, `downloadZip`, `copyToClipboard` |
-| `frontstash`          | everything above, plus `StashError`                                                                                         |
+| Import                | Functions                                                                                                                                 |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `frontstash/storage`  | `createStore`, `createAsyncStore`, `isStorageAvailable`, `cookieStorage`                                                                  |
+| `frontstash/csv`      | `toCSV`, `toCSVStream`, `escapeCsvCell`, `parseCSV`                                                                                       |
+| `frontstash/download` | `downloadFile`, `downloadJSON`, `downloadCSV`, `downloadURL`, `sanitizeFilename`, `toZip`, `downloadZip`, `copyToClipboard`, `saveStream` |
+| `frontstash`          | everything above, plus `StashError`                                                                                                       |
 
 ### `frontstash/storage`
 
@@ -485,6 +500,11 @@ interface ZipEntry { name: string; data: string | Blob | ArrayBuffer | ArrayBuff
 interface ZipOptions { compress?: boolean; signal?: AbortSignal } // compress defaults to true
 toZip(files: Iterable<ZipEntry | File>, opts?: ZipOptions): Promise<Blob> // application/zip
 downloadZip(files: Iterable<ZipEntry | File>, filename: string, opts?: ZipOptions): Promise<void>
+saveStream(
+  stream: ReadableStream<Uint8Array | string>,
+  filename: string,
+  opts?: { mime?: string; signal?: AbortSignal; fallback?: 'memory' | 'none' }, // fallback defaults to 'memory'
+): Promise<'saved' | 'downloaded' | 'cancelled' | 'unsupported'>
 copyToClipboard(data: string | Blob): Promise<boolean> // see "Copy to clipboard"
 ```
 
@@ -575,6 +595,7 @@ prefs().set('theme', 'dark', { ttl: '30d' })
 | `frontstash/csv` (`parseCSV`)                  | < 1.0 kB  |
 | `frontstash/download` (without `downloadCSV`)  | < 0.6 kB  |
 | `frontstash/download` (`downloadZip`, `toZip`) | < 1.55 kB |
+| `frontstash/download` (`saveStream`)           | < 0.9 kB  |
 | `frontstash/download` (`copyToClipboard`)      | < 0.47 kB |
 
 ## License
