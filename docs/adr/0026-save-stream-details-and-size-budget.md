@@ -24,6 +24,9 @@ step saved 20–40 B; reaching 0.7 kB would mean dropping spec behaviour (signal
 - **Budget:** the `frontstash/download { saveStream }` `size-limit` is **0.9 kB** min+gzip (869 B
   measured). The full `frontstash/download` subpath is raised to **2.95 kB** (2.87 kB measured)
   and the root entry to **7.9 kB** (7.84 kB measured). The download primitives keep 0.6 kB.
+  Merged after compression, encryption and `copyToClipboard`, which had moved the subpath to
+  2.95 kB and the root to 8.5 kB: with `saveStream` they measure 3.17 kB and 8.66 kB, and the
+  limits are **3.25 kB** and **8.8 kB**.
 - **Picker arguments:** `types` is `[{ accept: { [mime]: [ext] } }]` when both exist, else `[]`
   (the API's default). MIME parameters are dropped (`text/csv;charset=utf-8` → `text/csv`) and
   only extensions of `.` plus 1–15 ASCII letters, digits or `+` are passed, because Chromium

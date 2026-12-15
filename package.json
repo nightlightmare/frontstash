@@ -5,6 +5,7 @@
   "keywords": [
     "blob",
     "bom",
+    "clipboard",
     "csv",
     "csv-injection",
     "csv-parser",
@@ -140,13 +141,13 @@
       "name": "frontstash/storage { createAsyncStore }",
       "path": "dist/storage.js",
       "import": "{ createAsyncStore }",
-      "limit": "2.8 kB",
+      "limit": "3.35 kB",
       "gzip": true
     },
     {
       "name": "frontstash/storage",
       "path": "dist/storage.js",
-      "limit": "4.35 kB",
+      "limit": "4.9 kB",
       "gzip": true
     },
     {
@@ -191,15 +192,22 @@
       "gzip": true
     },
     {
+      "name": "frontstash/download { copyToClipboard }",
+      "path": "dist/download.js",
+      "import": "{ copyToClipboard }",
+      "limit": "0.47 kB",
+      "gzip": true
+    },
+    {
       "name": "frontstash/download",
       "path": "dist/download.js",
-      "limit": "2.95 kB",
+      "limit": "3.25 kB",
       "gzip": true
     },
     {
       "name": "frontstash",
       "path": "dist/index.js",
-      "limit": "7.9 kB",
+      "limit": "8.8 kB",
       "gzip": true
     }
   ],

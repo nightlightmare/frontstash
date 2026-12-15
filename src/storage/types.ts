@@ -83,7 +83,7 @@ export interface Store<S extends Record<string, unknown>> {
 
 export interface AsyncStoreOptions<S extends Record<string, unknown>> extends Omit<
   StoreOptions<S>,
-  'backend' | 'schema'
+  'backend' | 'schema' | 'serialize' | 'deserialize'
 > {
   /**
    * `'indexeddb'` (default) or `'memory'` (a private in-memory map). An unavailable IndexedDB uses
@@ -97,6 +97,34 @@ export interface AsyncStoreOptions<S extends Record<string, unknown>> extends Om
    * are awaited.
    */
   schema?: { [K in keyof S]?: StandardSchemaV1<unknown, S[K]> }
+  /**
+   * Compresses values with `deflate-raw` (`CompressionStream`) when their serialized form is at
+   * least `minSize` UTF-8 bytes (`true`: 1024). Values are then stored as bytes made by
+   * `serialize`, so `Blob`, `ArrayBuffer` and typed arrays are not supported (a top-level one
+   * rejects `set` with a `TypeError`). Without `CompressionStream` values are stored uncompressed.
+   * Records are decoded by their own flags, so turning this on or off keeps old records readable.
+   */
+  compress?: boolean | { minSize?: number }
+  /**
+   * Encrypts values with AES-GCM (WebCrypto) after `compress`, each with a random IV and bound to
+   * its `"namespace:key"`. `key` is a `CryptoKey` for AES-GCM with `encrypt` and `decrypt` usages,
+   * or a function returning one, called once on first use (a rejection is reported as
+   * `unavailable` and retried on the next call). Like `compress`, values are stored as bytes made
+   * by `serialize`. Fails closed: without `crypto.subtle` (an insecure context) `set` resolves
+   * `false` with `onError('unavailable')`, and plaintext is never written. A wrong key or tampered
+   * data is `corrupt`. Versions, expiry and LRU times stay in clear, so expiry works without the
+   * key. Records written without encryption stay readable and are encrypted on their next write.
+   * Protects data at rest only while the key is not stored with it; see the README.
+   */
+  encrypt?: { key: CryptoKey | (() => CryptoKey | Promise<CryptoKey>) }
+  /**
+   * Turns a value into a string before compression and encryption. Only used with `compress` or
+   * `encrypt`. Defaults to JSON
+   * that also keeps `Date`, `Map`, `Set`, `BigInt` and `undefined` in objects.
+   */
+  serialize?: (v: unknown) => string
+  /** Turns a string made by `serialize` back into the value. Defaults to the inverse of the default `serialize`. */
+  deserialize?: (s: string) => unknown
 }
 
 /**

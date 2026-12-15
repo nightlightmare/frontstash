@@ -1,10 +1,14 @@
 import type { Ttl } from './types'
 
-/** What a store writes for every key: `v` format version, `e` expiry (ms), `a` last use (LRU), `d` data. */
+/**
+ * What a store writes for every key: `v` format version, `e` expiry (ms), `a` last use (LRU),
+ * `c` codec flags (async store only, ADR 18), `d` data.
+ */
 export interface Envelope {
   v: number
   e?: number
   a?: number
+  c?: number
   d: unknown
 }
 
