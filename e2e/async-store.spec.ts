@@ -178,3 +178,39 @@ test('works in an ephemeral WebKit context (private mode approximation)', async 
   expect(result.codes).toEqual(result.backend === 'memory' ? ['unavailable'] : [])
   await context.close()
 })
+
+test('a large compressible value is stored compressed (ADR 18)', async ({ page }) => {
+  await open(page)
+  const out = await page.evaluate(async () => {
+    const store = window.frontstash.createAsyncStore<{ log: string[] }>({
+      namespace: 'app',
+      compress: true,
+    })
+    const log = Array.from({ length: 20_000 }, (_, i) => `event ${i % 100}: ok`.padEnd(48, '.'))
+    const json = JSON.stringify(log)
+    await store.set('log', log)
+    // The raw record, read through a separate connection.
+    const record = await new Promise<{ c?: number; d: Uint8Array }>((resolve, reject) => {
+      const r = indexedDB.open('frontstash', 1)
+      r.onerror = () => reject(r.error)
+      r.onsuccess = () => {
+        const get = r.result.transaction('kv').objectStore('kv').get('app:log')
+        get.onsuccess = () => {
+          r.result.close()
+          resolve(get.result)
+        }
+      }
+    })
+    const back = await store.get('log')
+    return {
+      jsonBytes: new TextEncoder().encode(json).length,
+      storedBytes: record.d.byteLength,
+      isBytes: record.d instanceof Uint8Array,
+      flags: record.c,
+      same: JSON.stringify(back) === json,
+    }
+  })
+  expect(out.jsonBytes).toBeGreaterThan(1_000_000)
+  expect(out).toMatchObject({ isBytes: true, flags: 1, same: true })
+  expect(out.storedBytes * 20).toBeLessThan(out.jsonBytes)
+})
