@@ -243,7 +243,7 @@ describe('createAsyncStore: encrypt', () => {
     const store = createAsyncStore<Record<string, unknown>>({ namespace: 'app', encrypt: { key } })
     expect(await store.get('p')).toEqual({ a: 1 })
     expect(await store.get('json')).toBe(7n)
-    expect((await store.keys()).toSorted()).toEqual(['json', 'p'])
+    expect((await store.keys()).sort()).toEqual(['json', 'p'])
     await store.update('p', (v) => v)
     expect((await rec('app:p')).c).toBe(2)
     expect(await store.get('p')).toEqual({ a: 1 })

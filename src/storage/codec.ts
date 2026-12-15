@@ -11,7 +11,7 @@ export type Encode = (v: unknown, k: string) => Promise<[d: Uint8Array, c: numbe
 export type Decode = (d: unknown, c: number, k: string) => Promise<unknown>
 
 /** A stream of `b`'s bytes through a compression or decompression stream. */
-const pipe = (b: Uint8Array, s: CompressionStream | DecompressionStream): ReadableStream =>
+const pipe = (b: BufferSource, s: CompressionStream | DecompressionStream): ReadableStream =>
   new Response(b as BodyInit).body!.pipeThrough(s)
 
 /** AES-GCM parameters: 128-bit tag (the default), the full key name as additional data. */
@@ -40,13 +40,12 @@ export const codec = ({
   let cached: Promise<CryptoKey> | undefined
 
   /** WebCrypto and the key: called once, cached; a failure is retried on the next call (Q39). */
-  const aes = async (k: string): Promise<[SubtleCrypto, CryptoKey]> => {
+  const aes = async (k: string): Promise<CryptoKey> => {
     // Missing in insecure contexts. `decode` reads that as corrupt, `encode` fails closed (Q40).
-    const subtle = globalThis.crypto?.subtle
-    if (!subtle || !encrypt) throw new TypeError('[frontstash] no key')
+    if (!globalThis.crypto?.subtle || !encrypt) throw new TypeError('[frontstash] no key')
     const { key } = encrypt
     try {
-      return [subtle, await (cached ??= (async () => (typeof key == 'function' ? key() : key))())]
+      return await (cached ??= (async () => (typeof key == 'function' ? key() : key))())
     } catch (cause) {
       cached = undefined
       throw new StashError('unavailable', k, { cause })
@@ -70,18 +69,15 @@ export const codec = ({
       }
     }
     if (encrypt) {
-      let iv: Uint8Array<ArrayBuffer>, ct: ArrayBuffer
       try {
-        const [subtle, key] = await aes(k)
-        iv = crypto.getRandomValues(new Uint8Array(12))
-        ct = await subtle.encrypt(gcm(iv, k), key, d as BufferSource)
+        const key = await aes(k)
+        const iv = crypto.getRandomValues(new Uint8Array(12))
+        const ct = await crypto.subtle.encrypt(gcm(iv, k), key, d as BufferSource)
+        d = new Uint8Array(await new Blob([iv, ct]).arrayBuffer())
       } catch (cause) {
         // Never fall back to plaintext: the store reports it and writes nothing (Q40).
         throw cause instanceof StashError ? cause : new StashError('unavailable', k, { cause })
       }
-      d = new Uint8Array(12 + ct.byteLength)
-      d.set(iv)
-      d.set(new Uint8Array(ct), 12)
       c |= 2
     }
     return [d, c]
@@ -89,16 +85,15 @@ export const codec = ({
 
   const decode: Decode = async (d, c, k) => {
     if (c > 3) throw new TypeError(`[frontstash] codec flags ${c}`)
-    let b = d as Uint8Array<ArrayBuffer>
+    let b = d as Uint8Array<ArrayBuffer> | ArrayBuffer
     if (c & 2) {
       // `aes` comes first: a missing WebCrypto makes the record corrupt, not the key unavailable.
-      const [subtle, key] = await aes(k)
-      b = new Uint8Array(await subtle.decrypt(gcm(b.subarray(0, 12), k), key, b.subarray(12)))
+      const key = await aes(k)
+      const e = b as Uint8Array<ArrayBuffer>
+      b = await crypto.subtle.decrypt(gcm(e.subarray(0, 12), k), key, e.subarray(12))
     }
     return deserialize(
-      await new Response(
-        c & 1 ? pipe(b, new DecompressionStream('deflate-raw')) : (b as BodyInit),
-      ).text(),
+      await new Response(c & 1 ? pipe(b, new DecompressionStream('deflate-raw')) : b).text(),
     )
   }
 
