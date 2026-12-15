@@ -3,7 +3,7 @@
 Terms used across frontstash code, docs and issues.
 
 - **Subpath**: a separately importable entry of the package (`frontstash/storage`,
-  `frontstash/csv`, `frontstash/download`). Each has its own size budget.
+  `frontstash/csv`, `frontstash/download`, `frontstash/xlsx`). Each has its own size budget.
 - **SSR-safe**: importing a module never touches `window`, `document`, `navigator` or storage;
   globals are read lazily when a function runs. On the server, browser-only actions are no-ops.
 - **No-op on the server**: a `download*` call without a DOM does nothing except a dev warning
@@ -74,7 +74,8 @@ Terms used across frontstash code, docs and issues.
   storage object, since the `storage` event does not fire in the tab that wrote.
 - **Excel compatibility check**: the `excel-compat` CI job: LibreOffice headless converts the
   fixture CSV to XLSX with **Excel-like filter options** (the locale's separator and language,
-  UTF-8, formulas evaluated) and SheetJS reads it back (ADR 14).
+  UTF-8, formulas evaluated) and SheetJS reads it back (ADR 14). The `toXLSX` fixture goes
+  XLSX → CSV → XLSX through LibreOffice and is checked the same way.
 - **Negative control**: a copy of the fixture without the injection guard; its `=SUM(...)` must
   come back as a formula, proving the check can detect a missing guard.
 - **Manual compatibility checklist**: `docs/excel-checklist.md`, the pre-major-release check in
@@ -107,6 +108,11 @@ Terms used across frontstash code, docs and issues.
   written so spreadsheets recognise them (ADR 21).
 - **ZIP writer**: the internal ZIP generator shared by `toZip` and `toXLSX`: UTF-8 names,
   `deflate-raw` when available and smaller, no ZIP64 (ADR 22).
+- **Serial date**: how XLSX stores a date: days since 1899-12-30 as a number (the 1900 system),
+  styled with a date format. `toXLSX` writes wall time in `timeZone`, one day less before
+  1900-03-01 because Excel counts a 29 February 1900 (ADR 22).
+- **Inline string**: an XLSX text cell holding its text (`t="inlineStr"`) instead of an index into
+  a shared-strings part; never a formula, so XLSX needs no injection guard.
 - **Streaming save**: `saveStream`, piping a stream into a file chosen with the File System Access
   picker (Chromium), or the **fallback download**: buffering into a Blob and `downloadFile`
   (ADR 23).

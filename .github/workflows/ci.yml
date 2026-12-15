@@ -95,7 +95,8 @@ jobs:
       - run: pnpm test:e2e
 
   # Excel compatibility approximation (docs/spec.md §6.4, ADR 14): LibreOffice headless converts
-  # the generated CSV to XLSX with Excel-like locale settings; SheetJS reads it back.
+  # the generated CSV to XLSX with Excel-like locale settings; SheetJS reads it back. The toXLSX
+  # fixture goes XLSX → CSV → XLSX through LibreOffice and is checked the same way.
   excel-compat:
     runs-on: ubuntu-latest
     steps:

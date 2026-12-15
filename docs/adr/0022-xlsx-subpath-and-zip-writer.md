@@ -30,3 +30,29 @@ ZIP generator. Both need a ZIP container.
 
 - Shared strings: smaller files with repeated text, but a second pass and more code.
 - Synchronous stored-only output: simpler, but files ~10× larger.
+
+## Implementation notes (2026-12-15)
+
+Details settled while implementing `toXLSX`; the spec (§4.4) is updated to match.
+
+- **Dates** use the wall time of the typed CSV columns (ADR 21), whole seconds, so a `Date` in a
+  `'datetime'` column has the same value in CSV and XLSX. Serials count days since 1899-12-30;
+  before 1 March 1900 they are one less, because Excel's 1900 system counts a 29 February 1900
+  that never was. `'date'` columns write whole days.
+- **Outside Excel's range** (before 1900-01-01 or after 9999-12-31) a date cannot be a serial;
+  it is written as text, `YYYY-MM-DD[ HH:mm:ss]`, rather than dropped (silently losing data is
+  worse) or written as a negative number Excel shows as `####`.
+- **Empty strings** write no cell, like `null`: an empty inline string is invisible in every
+  reader and only makes the file larger.
+- **Carriage returns** are written as `&#13;`; XML parsers turn a literal CR (and CRLF) into LF.
+  A lone CR survives in SheetJS; CRLF still reads back as LF there, as Excel stores line breaks.
+- **Sheet names**: characters XML 1.0 forbids are dropped first, the name is cut to 31
+  characters, then `[]:*?/\` and a leading or trailing `'` (which Excel also rejects) become `_`;
+  an empty result falls back to `Sheet1`.
+- **Rows without cells** (every value empty) are left out; the following rows keep their numbers.
+- **Abort**: `signal` is checked before the first row, after every 1 000 sheet rows (the header
+  counts) and by the ZIP writer.
+- **Character limit** is counted after dropping forbidden characters, in UTF-16 code units, as
+  Excel counts them.
+- **Size**: `{ toXLSX }` measures 2.71 kB, over the 2.2 kB budget; see
+  [ADR 26](0026-xlsx-size-budget.md).

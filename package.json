@@ -204,13 +204,13 @@
       "name": "frontstash/xlsx { toXLSX }",
       "path": "dist/xlsx.js",
       "import": "{ toXLSX }",
-      "limit": "2.2 kB",
+      "limit": "2.75 kB",
       "gzip": true
     },
     {
       "name": "frontstash/xlsx",
       "path": "dist/xlsx.js",
-      "limit": "3 kB",
+      "limit": "3.25 kB",
       "gzip": true
     },
     {

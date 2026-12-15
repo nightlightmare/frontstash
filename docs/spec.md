@@ -301,14 +301,21 @@ function downloadXLSX<R extends object>(rows: Iterable<R> | AsyncIterable<R>, fi
   `xl/styles.xml`, `xl/worksheets/sheet1.xml`; one sheet, no styles beyond two date formats.
 - Cells: strings inline (`t="inlineStr"`; never formulas, so no injection guard); finite numbers
   and safe bigints as numbers (other bigints as strings); booleans `t="b"`; `Date` values and
-  `'date'`/`'datetime'` columns as 1900-system serial numbers in `timeZone`, styled with built-in
-  formats 14 and 22 (shown in the reader's locale); `'number'` columns coerce numeric strings;
-  objects as JSON text; `null`, `undefined`, `NaN`, `±Infinity` → no cell. `format` output is a
-  string cell.
-- XML: `&<>"` escaped, characters XML 1.0 forbids dropped, literal `_xHHHH_` written as
-  `_x005F_xHHHH_`, `xml:space="preserve"` when a string has edge spaces or line breaks.
+  `'date'`/`'datetime'` columns as 1900-system serial numbers of the wall time in `timeZone`
+  (whole seconds, as the CSV writes them; whole days for `'date'`; one less before 1900-03-01,
+  following Excel's 29 February 1900), styled with built-in formats 14 and 22 (shown in the
+  reader's locale); dates before 1900-01-01 or after 9999-12-31 as text `YYYY-MM-DD[ HH:mm:ss]`;
+  invalid dates in typed columns → no cell; `'number'` columns coerce numeric strings; objects as
+  JSON text; `null`, `undefined`, `''`, `NaN`, `±Infinity` → no cell. `format` output is a string
+  cell. Rows without cells are left out (row numbers are kept).
+- XML: `&<>"` and CR escaped (as character references), characters XML 1.0 forbids dropped,
+  literal `_xHHHH_` written as `_x005F_xHHHH_`, `xml:space="preserve"` when a string has edge
+  spaces or line breaks. Sheet name: forbidden characters dropped, cut to 31 characters, then
+  `[]:*?/\` and an edge `'` replaced with `_`; empty → `'Sheet1'`.
 - Limits: more than 1 048 576 rows (header included), 16 384 columns or 32 767 characters in a cell
-  → `RangeError`.
+  (after dropping forbidden characters) → `RangeError`.
+- `signal` is checked before the first row, every 1 000 sheet rows and in the ZIP writer; an abort
+  rejects with `signal.reason` and `downloadXLSX` starts no download. Implementation notes: ADR 22.
 - MIME `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`. Not re-exported from
   the root entry.
 
@@ -359,7 +366,7 @@ frontstash/
 - **CSV delimiter choice:** if the locale's decimal separator is a comma, `;` is used. This is how Excel behaves, and it is detected via `Intl` without locale tables.
 - **CSV injection protection** follows the OWASP recommendation: a `'` prefix for values starting with dangerous characters. Numbers (type `number`) are not escaped, so negative numbers stay numbers.
 - **Downloads:** `revokeObjectURL` is called via `setTimeout(…, 0)` after `click`, and for Safari with a ~1 s delay. The `<a>` element is added to the DOM, otherwise Firefox does not download.
-- **Size budget:** storage ≤ 2.2 kB (2 kB before v0.3, see ADR 13), csv ≤ 1.2 kB, download ≤ 0.6 kB min+gzip. A module budget applies to its typical import (e.g. download without `downloadCSV`, which pulls in the CSV writer); the full subpath and the root entry have their own limits in `size-limit`. Stage 2 keeps those and adds typical-import budgets for new headline functions: `{ createAsyncStore }` ≤ 2.8 kB, `{ cookieStorage }` ≤ 0.5 kB, `{ parseCSV }` ≤ 1.0 kB, `{ downloadZip, toZip }` ≤ 1.55 kB (ADR 25), `{ saveStream }` ≤ 0.7 kB, `{ copyToClipboard }` ≤ 0.4 kB, `{ toXLSX }` ≤ 2.2 kB. `schema` must fit the 2.2 kB `createStore` budget (ADR 16).
+- **Size budget:** storage ≤ 2.2 kB (2 kB before v0.3, see ADR 13), csv ≤ 1.2 kB, download ≤ 0.6 kB min+gzip. A module budget applies to its typical import (e.g. download without `downloadCSV`, which pulls in the CSV writer); the full subpath and the root entry have their own limits in `size-limit`. Stage 2 keeps those and adds typical-import budgets for new headline functions: `{ createAsyncStore }` ≤ 2.8 kB, `{ cookieStorage }` ≤ 0.5 kB, `{ parseCSV }` ≤ 1.0 kB, `{ downloadZip, toZip }` ≤ 1.55 kB (ADR 25), `{ saveStream }` ≤ 0.7 kB, `{ copyToClipboard }` ≤ 0.4 kB, `{ toXLSX }` ≤ 2.75 kB (ADR 26). `schema` must fit the 2.2 kB `createStore` budget (ADR 16).
 - **Stage 2 general rules** (design log `docs/design/stage-2.md`): additive changes only; no new `StashError` codes; programmer errors throw, environment failures never do; long-running or user-waiting operations take `opts.signal`; listeners and channels live only while subscribed; nothing is polyfilled, missing APIs take the documented fallback; the root entry re-exports everything except `frontstash/xlsx`.
 
 ## 6. Test plan
