@@ -6,6 +6,7 @@ const modules = {
   './storage': () => import('../src/storage/index'),
   './csv': () => import('../src/csv/index'),
   './download': () => import('../src/download/index'),
+  './xlsx': () => import('../src/xlsx/index'),
 }
 
 afterEach(() => {
@@ -67,6 +68,28 @@ describe('SSR (plain Node, no DOM)', () => {
     expect(stream).not.toHaveBeenCalled()
     expect(warn).toHaveBeenCalledWith('[frontstash] download skipped: no DOM')
     expect(createObjectURL).not.toHaveBeenCalled()
+  })
+
+  it('builds XLSX with toXLSX and makes downloadXLSX a no-op', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const createObjectURL = vi.spyOn(URL, 'createObjectURL')
+    const { downloadXLSX, toXLSX } = await import('../src/xlsx/index')
+    const xlsx = await toXLSX([{ a: 1, at: new Date(0) }], { timeZone: 'UTC' })
+    expect(xlsx.type).toBe('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    expect(new Uint8Array(await xlsx.slice(0, 4).arrayBuffer())).toEqual(
+      new Uint8Array([0x50, 0x4b, 3, 4]),
+    )
+    const stream = vi.fn<() => Iterator<never>>()
+    await expect(downloadXLSX({ [Symbol.iterator]: stream }, 'a.xlsx')).resolves.toBeUndefined()
+    expect(stream).not.toHaveBeenCalled()
+    expect(warn).toHaveBeenCalledWith('[frontstash] download skipped: no DOM')
+    expect(createObjectURL).not.toHaveBeenCalled()
+  })
+
+  it('does not re-export frontstash/xlsx from the root', async () => {
+    const root = await import('../src/index')
+    expect(root).not.toHaveProperty('toXLSX')
+    expect(root).not.toHaveProperty('downloadXLSX')
   })
 
   it('runs createStore in memory and reports storage as unavailable', async () => {
