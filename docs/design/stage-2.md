@@ -138,7 +138,7 @@ Facts looked up for this pass (2026-12-14):
   | `frontstash/download` `{ downloadZip, toZip }`           | 1.55 kB (ADR 25)           |
   | `frontstash/download` `{ saveStream }`                   | 0.9 kB (ADR 26)            |
   | `frontstash/download` `{ copyToClipboard }`              | 0.47 kB (ADR 23 amendment) |
-  | `frontstash/xlsx` `{ toXLSX }`                           | 2.2 kB                     |
+  | `frontstash/xlsx` `{ toXLSX }`                           | 2.75 kB (ADR 27)           |
   | full subpaths, root                                      | measured + small margin    |
 
 - **Why:** the 2.2 kB `createStore` budget is a spec number (§5); the schema option must fit in it

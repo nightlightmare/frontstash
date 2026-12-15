@@ -61,6 +61,31 @@ const serial = (value, type) => {
 export const filterOptions = (c) =>
   `CSV:${c.delimiter.charCodeAt(0)},34,76,1,,${c.language},false,true,false,false,false,-1,true`
 
+/** The fixture's sheet name in the `toXLSX` run (Cyrillic, to check the workbook part). */
+export const sheetName = 'Отчёт'
+
+/**
+ * LibreOffice CSV export options for the `toXLSX` run (XLSX → CSV): `,`, `"`, UTF-8, language
+ * en-US, text not force-quoted, values as entered rather than as shown, so dates keep their year
+ * and seconds whatever display format the built-in formats 14 and 22 map to.
+ */
+export const xlsxExportOptions = 'Text - txt - csv (StarCalc):44,34,76,1,,1033,false,false,false'
+
+/**
+ * Import options to read that CSV back (CSV → XLSX): like the `en` case, but formulas are not
+ * evaluated, since the CSV now holds the formula-looking text unguarded on purpose.
+ */
+export const xlsxImportOptions = 'CSV:44,34,76,1,,1033,false,true,false,false,false,-1,false'
+
+/**
+ * Problems in the CSV LibreOffice wrote from the `toXLSX` workbook: every formula-looking text
+ * must be there verbatim (an evaluated formula would leave its result instead).
+ */
+export const checkXlsxCsv = (csv) =>
+  rows
+    .filter((r) => !csv.includes(r.formula))
+    .map((r) => `${JSON.stringify(r.formula)} did not stay text`)
+
 const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
 
 /** Problems found in the converted workbook; empty when it matches the fixture. */

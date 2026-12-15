@@ -69,6 +69,23 @@ const download = async (m) => {
   assert.equal(await copied, false)
 }
 
+const xlsx = async (m) => {
+  // Stage 2: toXLSX works in any runtime (stored when deflate-raw is missing).
+  const book = await m.toXLSX([{ a: 'x', n: 1.5, d: new Date(0) }], { timeZone: 'UTC' })
+  assert.equal(book.type, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+  const bytes = new Uint8Array(await book.arrayBuffer())
+  assert.deepEqual([...bytes.subarray(0, 4)], [0x50, 0x4b, 3, 4])
+  assert.equal(new TextDecoder().decode(bytes.subarray(30, 49)), '[Content_Types].xml')
+  await assert.rejects(m.toXLSX([{ a: 'x'.repeat(32768) }]), RangeError)
+  const warn = console.warn
+  console.warn = () => {}
+  try {
+    assert.equal(await m.downloadXLSX([], 'a.xlsx'), undefined)
+  } finally {
+    console.warn = warn
+  }
+}
+
 const migrate = (old) => ({ n: old.n + 1 })
 
 const storage = async (m) => {
@@ -126,10 +143,13 @@ const checks = {
     await download(m)
     await storage(m)
     assert.equal(new m.StashError('quota', 'full').code, 'quota')
+    // frontstash/xlsx is not re-exported from the root (ADR 22).
+    assert.equal(m.toXLSX, undefined)
   },
   './storage': storage,
   './csv': csv,
   './download': download,
+  './xlsx': xlsx,
 }
 
 const targets = Object.entries(pkg.exports).filter(([subpath]) => subpath !== './package.json')

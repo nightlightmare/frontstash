@@ -10,7 +10,7 @@
 [![zero deps](https://img.shields.io/badge/dependencies-0-brightgreen)](https://www.npmjs.com/package/frontstash?activeTab=dependencies)
 [![license](https://img.shields.io/npm/l/frontstash)](https://github.com/nightlightmare/frontstash/blob/main/LICENSE)
 
-**Store it, export it, download it.** Typed browser storage that never crashes your app, CSV that opens correctly in Excel in any locale, and one-line file downloads that clean up after themselves. Zero dependencies, SSR-safe, tree-shakable.
+**Store it, export it, download it.** Typed browser storage that never crashes your app, CSV and XLSX that open correctly in Excel in any locale, and one-line file downloads that clean up after themselves. Zero dependencies, SSR-safe, tree-shakable.
 
 ```sh
 npm i frontstash
@@ -137,6 +137,36 @@ Tested in CI by converting the output to XLSX with LibreOffice in Russian and En
 
 **`frontstash/csv` also works in Node** (and Bun, Deno): generate CSV on the server with the same Excel-friendly defaults.
 
+## Straight to Excel: XLSX
+
+```ts
+import { downloadXLSX, toXLSX } from 'frontstash/xlsx'
+
+await downloadXLSX(orders, 'orders.xlsx', {
+  sheetName: 'Orders',
+  timeZone: 'Europe/Moscow', // wall time of dates; default: the runtime's zone
+  columns: [
+    { key: 'id', header: 'ID' },
+    { key: 'sku', header: 'SKU' }, // '007' stays '007': text is text
+    { key: 'amount', header: 'Amount', type: 'number' }, // '12.50' → the number 12.5
+    { key: 'createdAt', header: 'Created', type: 'datetime' },
+    { key: 'dueDate', header: 'Due', type: 'date' },
+  ],
+})
+const blob = await toXLSX(orders) // also works in Node, Bun and Deno
+```
+
+A real `.xlsx` workbook without SheetJS: a minimal SpreadsheetML generator for data and basic cell types, about 2.7 kB min+gzip, in its own subpath. No delimiter, decimal separator or encoding to guess, so it opens the same in every Excel locale, and it keeps what CSV cannot: leading zeros, long digit strings and text that looks like a formula or a date stay text.
+
+- Strings are inline text, never formulas, so there is nothing to inject and no `'` guard; numbers, safe bigints and booleans are typed cells; objects become JSON text
+- `Date` values and `'date'`/`'datetime'` columns become real dates, shown in the reader's own date format (built-in formats 14 and 22); dates Excel cannot show (before 1900, after 9999) are written as `YYYY-MM-DD HH:mm:ss` text
+- `null`, `undefined`, `''`, `NaN` and `±Infinity` leave the cell empty; `format` output is text
+- Characters XML cannot carry (control characters, lone surrogates) are dropped; everything else is kept, including text that looks like an XML escape (`_x0041_`)
+- Excel's limits are enforced, not silently cut: more than 1 048 576 rows (header included), 16 384 columns or 32 767 characters in a cell rejects with a `RangeError`
+- Rows may be an async iterable; `signal` aborts between rows and while zipping, and nothing is downloaded
+
+**Not in the root import:** `frontstash/xlsx` is only available from its own subpath, so `import … from 'frontstash'` (and CommonJS `require('frontstash')`, which cannot tree-shake) stays as small as before.
+
 ## Import CSV from Excel and 1C
 
 ```ts
@@ -224,7 +254,8 @@ Text goes through `navigator.clipboard.writeText`. Where that API is missing (pl
 | `frontstash/storage`  | `createStore`, `createAsyncStore`, `isStorageAvailable`, `cookieStorage`                                                                  |
 | `frontstash/csv`      | `toCSV`, `toCSVStream`, `escapeCsvCell`, `parseCSV`                                                                                       |
 | `frontstash/download` | `downloadFile`, `downloadJSON`, `downloadCSV`, `downloadURL`, `sanitizeFilename`, `toZip`, `downloadZip`, `copyToClipboard`, `saveStream` |
-| `frontstash`          | everything above, plus `StashError`                                                                                                       |
+| `frontstash/xlsx`     | `toXLSX`, `downloadXLSX` (not re-exported from the root)                                                                                  |
+| `frontstash`          | everything above except `frontstash/xlsx`, plus `StashError`                                                                              |
 
 ### `frontstash/storage`
 
@@ -512,6 +543,24 @@ Entry times are `lastModified`, else `File.lastModified`, else now, stored as lo
 
 `sanitizeFilename` replaces characters Windows forbids (`<>:"/\|?*` and control characters, with `_` by default), escapes reserved device names (`CON`, `NUL`, `COM1`…), drops trailing dots and spaces, normalizes unicode to NFC and limits the length to 255 while keeping the extension. It returns `'download'` if nothing usable is left.
 
+### `frontstash/xlsx`
+
+```ts
+toXLSX<R extends object>(rows: Iterable<R> | AsyncIterable<R>, opts?: XlsxOptions<R>): Promise<Blob>
+downloadXLSX<R extends object>(rows: Iterable<R> | AsyncIterable<R>, filename: string, opts?: XlsxOptions<R>): Promise<void>
+```
+
+| Option      | Default               | Meaning                                                                                  |
+| ----------- | --------------------- | ---------------------------------------------------------------------------------------- |
+| `columns`   | keys of the first row | the CSV `{ key?, header, value?(row), format?(v), type? }[]`, in order                   |
+| `header`    | `true`                | write the header row                                                                     |
+| `sheetName` | `'Sheet1'`            | `[]:*?/\` and an edge `'` become `_`, cut to 31 characters                               |
+| `timeZone`  | the runtime's zone    | IANA zone for the wall time of dates; an unknown zone rejects with a `RangeError`        |
+| `compress`  | `true`                | deflate the parts with `CompressionStream` when available                                |
+| `signal`    | none                  | aborting rejects with `signal.reason`; checked before the first row and every 1 000 rows |
+
+The Blob has the type `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`. Dates are whole seconds of wall time; `'date'` columns are whole days. On the server `downloadXLSX` is a no-op with a dev warning and does not read `rows`.
+
 ## SSR (Next.js, Nuxt)
 
 Every subpath is safe to import and call on the server: stores fall back to memory, `download*` calls do nothing and `copyToClipboard` resolves `false`. Read stored values in the browser after hydration so the server and the first client render agree. [`examples/`](examples) has minimal Next.js (app router) and Nuxt apps showing this; CI builds both and checks their server-rendered HTML.
@@ -597,6 +646,7 @@ prefs().set('theme', 'dark', { ttl: '30d' })
 | `frontstash/download` (`downloadZip`, `toZip`) | < 1.55 kB |
 | `frontstash/download` (`saveStream`)           | < 0.9 kB  |
 | `frontstash/download` (`copyToClipboard`)      | < 0.47 kB |
+| `frontstash/xlsx` (`toXLSX`)                   | < 2.75 kB |
 
 ## License
 

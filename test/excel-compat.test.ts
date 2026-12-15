@@ -3,13 +3,18 @@
 import { describe, expect, it } from 'vitest'
 import * as XLSX from 'xlsx'
 import { toCSV } from '../src/csv'
+import { toXLSX } from '../src/xlsx'
 import {
   CASES,
   checkWorkbook,
+  checkXlsxCsv,
   columns,
   filterOptions,
   rows,
+  sheetName,
   timeZone,
+  xlsxExportOptions,
+  xlsxImportOptions,
   type CompatCase,
 } from '../scripts/excel-compat/cases.mjs'
 
@@ -150,5 +155,35 @@ describe('checkWorkbook', () => {
   it('reports extra rows, e.g. a line break that split a record', () => {
     const aoa = [...goodSheet(), ['x']]
     expect(checkWorkbook(xlsx(aoa))).toContainEqual(expect.stringMatching(/rows/))
+  })
+})
+
+/** The fixture as the `toXLSX` run writes it. */
+const book = async () =>
+  new Uint8Array(await (await toXLSX(rows, { columns, timeZone, sheetName })).arrayBuffer())
+
+describe('excel-compat: the toXLSX run', () => {
+  it('passes checkWorkbook as written: typed cells, dates, formula-looking text as text', async () => {
+    const data = await book()
+    expect(checkWorkbook(data)).toEqual([])
+    expect(XLSX.read(data).SheetNames).toEqual(['Отчёт'])
+  })
+
+  it('exports CSV with values as entered and reads it back without evaluating formulas', () => {
+    expect(xlsxExportOptions).toBe('Text - txt - csv (StarCalc):44,34,76,1,,1033,false,false,false')
+    expect(xlsxImportOptions).toBe('CSV:44,34,76,1,,1033,false,true,false,false,false,-1,false')
+  })
+
+  it('accepts a CSV that kept the formula-looking text', async () => {
+    // SheetJS stands in for LibreOffice's XLSX → CSV conversion.
+    const wb = XLSX.read(await book())
+    const csv = XLSX.utils.sheet_to_csv(wb.Sheets[wb.SheetNames[0]!]!)
+    expect(checkXlsxCsv(csv)).toEqual([])
+  })
+
+  it('reports formula-looking text that was evaluated', () => {
+    expect(checkXlsxCsv('ID,Формула\n1,3\n2,+7 999 123-45-67')).toEqual([
+      '"=SUM(A1:A2)" did not stay text',
+    ])
   })
 })

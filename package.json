@@ -1,7 +1,7 @@
 {
   "name": "frontstash",
   "version": "0.2.0",
-  "description": "Typed localStorage with TTL, migrations & safe fallbacks + Excel-friendly CSV export + file downloads. Zero deps, SSR-safe.",
+  "description": "Typed localStorage with TTL, migrations & safe fallbacks + Excel-friendly CSV and XLSX export + file downloads. Zero deps, SSR-safe.",
   "keywords": [
     "blob",
     "bom",
@@ -19,6 +19,7 @@
     "storage",
     "ttl",
     "typed",
+    "xlsx",
     "zip"
   ],
   "homepage": "https://github.com/nightlightmare/frontstash#readme",
@@ -76,6 +77,16 @@
       "require": {
         "types": "./dist/download.d.cts",
         "default": "./dist/download.cjs"
+      }
+    },
+    "./xlsx": {
+      "import": {
+        "types": "./dist/xlsx.d.ts",
+        "default": "./dist/xlsx.js"
+      },
+      "require": {
+        "types": "./dist/xlsx.d.cts",
+        "default": "./dist/xlsx.cjs"
       }
     },
     "./package.json": "./package.json"
@@ -201,6 +212,19 @@
     {
       "name": "frontstash/download",
       "path": "dist/download.js",
+      "limit": "3.25 kB",
+      "gzip": true
+    },
+    {
+      "name": "frontstash/xlsx { toXLSX }",
+      "path": "dist/xlsx.js",
+      "import": "{ toXLSX }",
+      "limit": "2.75 kB",
+      "gzip": true
+    },
+    {
+      "name": "frontstash/xlsx",
+      "path": "dist/xlsx.js",
       "limit": "3.25 kB",
       "gzip": true
     },
