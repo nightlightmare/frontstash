@@ -67,3 +67,34 @@ Date: 2026-12-14
   move to **3.1 kB**, **4.65 kB** and **7 kB**. Encryption (05) will need its own increase.
   Merged after `downloadZip` (ADR 25), which had moved the root to 7.6 kB: the root is 7.78 kB with
   both, and its limit is **7.9 kB**.
+
+## Amendment: encryption implementation (#20)
+
+Date: 2026-12-15
+
+- **Built on the compression codec.** This change was made on top of the unmerged compression
+  branch (#19), so its codec, flags and budgets are the starting point. The codec now builds an
+  encoder and a decoder per store, so the cached key provider belongs to one store; both take the
+  full key `"namespace:key"`, which is the additional data.
+- **Which failure is which.** Two encryption failures are `unavailable` and retried on the next
+  call: a key provider that throws or rejects, on reads and writes alike (also during `keys()`
+  scans, which otherwise stay silent), and anything that stops a write from encrypting (no
+  `crypto.subtle`, no `crypto`, an `encrypt` that rejects because the key does not fit). The write
+  then resolves `false` and stores nothing. Everything else on read is `corrupt`: a wrong key or
+  tampered data (`cause` is the `OperationError`), a record shorter than an IV, no `crypto.subtle`,
+  and an encrypted record in a store without `encrypt`. Without `crypto.subtle` the key provider
+  is never called, so a provider that needs WebCrypto itself is not reported as unavailable.
+- **The key provider is cached as a promise**, so concurrent first calls share one call; a
+  rejection clears the cache.
+- **Unknown flag bits** are now those above `3`.
+- **The tag length is not passed**: 128 bits is WebCrypto's default for AES-GCM.
+- **Size budgets.** With compression and encryption `{ createAsyncStore }` measures **3.32 kB**
+  against the issue's target of 2.8 kB, which compression alone had already moved to 3.1 kB
+  (3.03 kB measured). Encryption costs about 0.3 kB: the key provider and its cache, the
+  `unavailable`/`corrupt` split, IV generation and the IV ‖ ciphertext layout. Compaction (joining
+  IV and ciphertext through a `Blob`, decrypting into an `ArrayBuffer` that `Response` reads
+  directly, one `crypto.subtle` check) saved ~35 B; dropping the remaining bytes would mean
+  dropping the fail-closed check, the soft key failures or the per-key binding, all specified.
+  The limits move to **3.35 kB** for `{ createAsyncStore }`, **4.9 kB** for `frontstash/storage`
+  (4.87 kB measured) and **8.1 kB** for the root (8.07 kB measured; it includes the compression
+  change, which predates the ZIP writer's root increase).

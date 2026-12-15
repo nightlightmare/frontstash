@@ -214,3 +214,110 @@ test('a large compressible value is stored compressed (ADR 18)', async ({ page }
   expect(out).toMatchObject({ isBytes: true, flags: 1, same: true })
   expect(out.storedBytes * 20).toBeLessThan(out.jsonBytes)
 })
+
+test('a non-extractable AES-GCM key round-trips values in IndexedDB (ADR 18)', async ({ page }) => {
+  await open(page)
+  // The README recipe: a generated key, kept as a CryptoKey in its own database.
+  const written = await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const r = indexedDB.open('app-keys', 1)
+      r.onupgradeneeded = () => r.result.createObjectStore('keys')
+      r.onerror = () => reject(r.error)
+      r.onsuccess = () => resolve(r.result)
+    })
+    const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, [
+      'encrypt',
+      'decrypt',
+    ])
+    await new Promise((resolve, reject) => {
+      const t = db.transaction('keys', 'readwrite')
+      t.objectStore('keys').put(key, 'main')
+      t.oncomplete = resolve
+      t.onerror = () => reject(t.error)
+    })
+    db.close()
+    const codes: string[] = []
+    const store = window.frontstash.createAsyncStore<Record<string, unknown>>({
+      namespace: 'app',
+      compress: { minSize: 64 },
+      encrypt: { key },
+      onError: (e) => codes.push(e.code),
+    })
+    const ok = [
+      await store.set('small', { at: new Date(Date.UTC(2026, 11, 15)), n: 1n }),
+      await store.set('big', 'secret '.repeat(200)),
+    ]
+    const record = await new Promise<{ c: number; d: Uint8Array }>((resolve, reject) => {
+      const r = indexedDB.open('frontstash', 1)
+      r.onerror = () => reject(r.error)
+      r.onsuccess = () => {
+        const get = r.result.transaction('kv').objectStore('kv').get('app:big')
+        get.onsuccess = () => {
+          r.result.close()
+          resolve(get.result)
+        }
+      }
+    })
+    return {
+      ok,
+      codes,
+      extractable: key.extractable,
+      flags: record.c,
+      leaks: new TextDecoder().decode(record.d).includes('secret'),
+    }
+  })
+  expect(written).toEqual({
+    ok: [true, true],
+    codes: [],
+    extractable: false,
+    flags: 3,
+    leaks: false,
+  })
+
+  await page.reload()
+  await page.locator('body[data-ready="true"]').waitFor({ state: 'attached' })
+  const read = await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const r = indexedDB.open('app-keys', 1)
+      r.onerror = () => reject(r.error)
+      r.onsuccess = () => resolve(r.result)
+    })
+    const key = await new Promise<CryptoKey>((resolve, reject) => {
+      const get = db.transaction('keys').objectStore('keys').get('main')
+      get.onsuccess = () => resolve(get.result)
+      get.onerror = () => reject(get.error)
+    })
+    db.close()
+    const codes: string[] = []
+    const store = window.frontstash.createAsyncStore<Record<string, unknown>>({
+      namespace: 'app',
+      encrypt: { key: async () => key },
+      onError: (e) => codes.push(e.code),
+    })
+    const small = (await store.get('small')) as { at: Date; n: bigint }
+    const wrong = window.frontstash.createAsyncStore<Record<string, unknown>>({
+      namespace: 'app',
+      encrypt: {
+        key: await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, [
+          'encrypt',
+          'decrypt',
+        ]),
+      },
+      onError: (e) => codes.push(e.code),
+    })
+    return {
+      at: small.at.toISOString(),
+      n: String(small.n),
+      big: ((await store.get('big')) as string).length,
+      wrong: await wrong.get('big'),
+      codes,
+    }
+  })
+  expect(read).toEqual({
+    at: '2026-12-15T00:00:00.000Z',
+    n: '1',
+    big: 1400,
+    wrong: undefined,
+    codes: ['corrupt'],
+  })
+})

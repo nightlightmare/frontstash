@@ -260,7 +260,7 @@ store.backend // 'local' | 'session' | 'memory' | 'custom': the storage actually
 
 Every `Store` method returns a Promise of the same result; `subscribe` stays synchronous and
 `backend` is a `Promise<'indexeddb' | 'memory'>`. Options are those of `createStore` without custom
-backends (`serialize`/`deserialize` only apply with `compress`, see below), plus:
+backends (`serialize`/`deserialize` only apply with `compress` or `encrypt`, see below), plus:
 
 | Option     | Default        | Meaning                                                                        |
 | ---------- | -------------- | ------------------------------------------------------------------------------ |
@@ -269,6 +269,7 @@ backends (`serialize`/`deserialize` only apply with `compress`, see below), plus
 | `fallback` | `'memory'`     | used when IndexedDB is unavailable; `'none'` makes writes resolve to `false`   |
 | `schema`   | none           | as in `createStore`, and asynchronous validators are awaited                   |
 | `compress` | `false`        | `true` or `{ minSize }`: deflate-raw values of at least `minSize` bytes (1024) |
+| `encrypt`  | none           | `{ key }`: AES-GCM with a `CryptoKey` or a function returning one (see below)  |
 
 - **Layout:** one database (version 1) with one object store `kv`; keys are `"namespace:key"` and
   values the envelope `{ v, e?, a?, d }` as a structured clone, so `d` is your value itself.
@@ -299,6 +300,126 @@ backends (`serialize`/`deserialize` only apply with `compress`, see below), plus
   ```ts
   const cache = createAsyncStore<{ feed: Post[] }>({ namespace: 'cache', compress: true })
   ```
+
+##### Encryption
+
+`encrypt: { key }` encrypts every value with AES-GCM through WebCrypto before it is stored. `key`
+is an AES-GCM `CryptoKey` with the `encrypt` and `decrypt` usages, or a function returning one
+(sync or async). frontstash has no key helpers: where the key comes from is the part that decides
+what encryption is worth (see the threat model below).
+
+```ts
+const vault = createAsyncStore<{ notes: Note[] }>({
+  namespace: 'vault',
+  encrypt: { key: () => getKey() }, // called once, on first use
+  onError: (e) => console.warn(e.code, e.cause),
+})
+```
+
+- **Format:** the value is serialized (`serialize`, default typed JSON), encoded as UTF-8,
+  compressed when `compress` is on, then encrypted with a random 12-byte IV per write and a
+  128-bit tag; `d` holds IV ‖ ciphertext and the record's flags say it is encrypted. The full key
+  `"namespace:key"` is authenticated as additional data, so a record copied to another key (or
+  namespace) does not decrypt. As with `compress`, top-level Blobs and binary values reject with a
+  `TypeError`.
+- **In clear:** `v`, `e` and `a` (version, expiry, last use) stay readable, so expiry,
+  `purgeExpired()` and LRU eviction work without the key.
+- **The key function** runs once, on the first read or write that needs it, and the key is
+  cached. If it throws or rejects (no session yet, the user cancelled a passphrase prompt), that
+  call reports `onError(unavailable)` and fails softly (`set` resolves `false`, `get` resolves the
+  fallback); the next call asks again.
+- **Fails closed:** without `crypto.subtle` (an insecure `http:` context, some embedded
+  browsers) `set` resolves `false` with `onError(unavailable)`, encrypted records read as corrupt,
+  and nothing is ever written in plaintext.
+- **A wrong key or tampered data** reads as corrupt (`onError(corrupt)`, `cause` is the
+  `OperationError`; AES-GCM cannot tell the two apart) and the record stays in place.
+- **Turning it on later** keeps existing plain records readable; each is encrypted on its next
+  write. To encrypt everything at once, bump `version` with a pass-through migration:
+  `migrate: (old) => old`.
+
+**Threat model.** Encryption protects stored values at rest against someone who copies the
+browser profile, a backup or the disk **and does not have the key**. That holds only when the key
+is not stored with the data: derive it from a passphrase the user types, or fetch it from your
+server after login. It does **not** protect against:
+
+- XSS or a malicious browser extension: they run in your page and use the key just as your code
+  does;
+- malware on a running machine;
+- anyone who has the key;
+- a key kept in the same browser profile: a non-extractable `CryptoKey` in IndexedDB cannot be
+  exported by scripts, but its material is still in the profile, next to the data.
+
+Keys, value sizes, versions, expiry times and when values were written are not hidden.
+
+**Recipe: a key from a passphrase** (PBKDF2 with SHA-256, 600 000 iterations as OWASP recommends,
+and a random salt). The salt is not secret; store it next to the data and reuse it, or the same
+passphrase will give a different key.
+
+```ts
+async function keyFromPassphrase(passphrase: string, salt: Uint8Array): Promise<CryptoKey> {
+  const material = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(passphrase),
+    'PBKDF2',
+    false,
+    ['deriveKey'],
+  )
+  return crypto.subtle.deriveKey(
+    { name: 'PBKDF2', hash: 'SHA-256', salt, iterations: 600_000 },
+    material,
+    { name: 'AES-GCM', length: 256 },
+    false, // non-extractable
+    ['encrypt', 'decrypt'],
+  )
+}
+
+const salts = createAsyncStore<{ salt: Uint8Array }>({ namespace: 'vault-salt' })
+let salt = await salts.get('salt')
+if (!salt) await salts.set('salt', (salt = crypto.getRandomValues(new Uint8Array(16))))
+
+const vault = createAsyncStore<{ notes: Note[] }>({
+  namespace: 'vault',
+  encrypt: { key: () => keyFromPassphrase(askPassphrase(), salt) },
+})
+```
+
+**Recipe: a generated non-extractable key** kept in IndexedDB. Scripts cannot read its bytes, so
+a copied value cannot be decrypted elsewhere without the profile; but the key lives in the same
+profile as the data, so this does not protect against someone who copies the whole profile (see
+above). It is useful against casual inspection and for data that must not leave the device.
+
+```ts
+function keyDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const r = indexedDB.open('app-keys', 1)
+    r.onupgradeneeded = () => r.result.createObjectStore('keys')
+    r.onsuccess = () => resolve(r.result)
+    r.onerror = () => reject(r.error)
+  })
+}
+
+async function deviceKey(): Promise<CryptoKey> {
+  const db = await keyDb()
+  const tx = (mode: IDBTransactionMode) => db.transaction('keys', mode).objectStore('keys')
+  const stored = await new Promise<CryptoKey | undefined>((resolve, reject) => {
+    const r = tx('readonly').get('main')
+    r.onsuccess = () => resolve(r.result)
+    r.onerror = () => reject(r.error)
+  })
+  if (stored) return stored
+  const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, [
+    'encrypt',
+    'decrypt',
+  ])
+  tx('readwrite').put(key, 'main') // a CryptoKey is stored as a structured clone
+  return key
+}
+
+const store = createAsyncStore<{ draft: string }>({
+  namespace: 'drafts',
+  encrypt: { key: deviceKey },
+})
+```
 
 ### `frontstash/csv`
 
@@ -448,7 +569,7 @@ prefs().set('theme', 'dark', { ttl: '30d' })
 | Import                                         | min+gzip  |
 | ---------------------------------------------- | --------- |
 | `frontstash/storage` (`createStore`)           | < 2.2 kB  |
-| `frontstash/storage` (`createAsyncStore`)      | < 3.1 kB  |
+| `frontstash/storage` (`createAsyncStore`)      | < 3.35 kB |
 | `frontstash/storage` (`cookieStorage`)         | < 0.5 kB  |
 | `frontstash/csv` (writer)                      | < 1.2 kB  |
 | `frontstash/csv` (`parseCSV`)                  | < 1.0 kB  |
