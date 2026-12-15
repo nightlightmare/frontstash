@@ -146,7 +146,9 @@ function cookieStorage(opts?: CookieOptions): StorageLike;
   `crypto.subtle` an encrypting store fails closed (`set` → `false`, `onError('unavailable')`). A
   wrong key or tampered data is `corrupt`. Records are decoded by their own flags, so plaintext
   records stay readable after encryption is enabled. A top-level `Blob`/`ArrayBuffer`/typed array
-  under a codec rejects with a `TypeError`.
+  under a codec rejects with a `TypeError`. Codec records always have `c` (`0` when stored
+  uncompressed); `serialize`/`deserialize` apply to the value, not the envelope, and only to codec
+  records. `CompressionStream` without `'deflate-raw'` counts as missing.
 - **Cookies (ADR 19).** `cookieStorage()` is a `StorageLike` over `document.cookie`; with
   `cookie` it is a read-only snapshot of a request's `Cookie` header, so the server reads what the
   browser wrote through the same store. Names and values are `encodeURIComponent`ed; a write the
@@ -359,7 +361,7 @@ frontstash/
 - **CSV delimiter choice:** if the locale's decimal separator is a comma, `;` is used. This is how Excel behaves, and it is detected via `Intl` without locale tables.
 - **CSV injection protection** follows the OWASP recommendation: a `'` prefix for values starting with dangerous characters. Numbers (type `number`) are not escaped, so negative numbers stay numbers.
 - **Downloads:** `revokeObjectURL` is called via `setTimeout(…, 0)` after `click`, and for Safari with a ~1 s delay. The `<a>` element is added to the DOM, otherwise Firefox does not download.
-- **Size budget:** storage ≤ 2.2 kB (2 kB before v0.3, see ADR 13), csv ≤ 1.2 kB, download ≤ 0.6 kB min+gzip. A module budget applies to its typical import (e.g. download without `downloadCSV`, which pulls in the CSV writer); the full subpath and the root entry have their own limits in `size-limit`. Stage 2 keeps those and adds typical-import budgets for new headline functions: `{ createAsyncStore }` ≤ 2.8 kB, `{ cookieStorage }` ≤ 0.5 kB, `{ parseCSV }` ≤ 1.0 kB, `{ downloadZip, toZip }` ≤ 1.2 kB, `{ saveStream }` ≤ 0.7 kB, `{ copyToClipboard }` ≤ 0.47 kB (0.4 kB before ADR 23's amendment), `{ toXLSX }` ≤ 2.2 kB. `schema` must fit the 2.2 kB `createStore` budget (ADR 16).
+- **Size budget:** storage ≤ 2.2 kB (2 kB before v0.3, see ADR 13), csv ≤ 1.2 kB, download ≤ 0.6 kB min+gzip. A module budget applies to its typical import (e.g. download without `downloadCSV`, which pulls in the CSV writer); the full subpath and the root entry have their own limits in `size-limit`. Stage 2 keeps those and adds typical-import budgets for new headline functions: `{ createAsyncStore }` ≤ 3.1 kB (2.8 kB before compression, ADR 18), `{ cookieStorage }` ≤ 0.5 kB, `{ parseCSV }` ≤ 1.0 kB, `{ downloadZip, toZip }` ≤ 1.55 kB (ADR 25), `{ saveStream }` ≤ 0.7 kB, `{ copyToClipboard }` ≤ 0.47 kB (0.4 kB before ADR 23's amendment), `{ toXLSX }` ≤ 2.2 kB. `schema` must fit the 2.2 kB `createStore` budget (ADR 16).
 - **Stage 2 general rules** (design log `docs/design/stage-2.md`): additive changes only; no new `StashError` codes; programmer errors throw, environment failures never do; long-running or user-waiting operations take `opts.signal`; listeners and channels live only while subscribed; nothing is polyfilled, missing APIs take the documented fallback; the root entry re-exports everything except `frontstash/xlsx`.
 
 ## 6. Test plan

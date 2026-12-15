@@ -165,6 +165,26 @@ downloadFile(blob, 'report.pdf')
 
 Object URLs are revoked at the right moment (not too early for Safari, never leaked), the temporary link is attached to the DOM so Firefox downloads too, and file names are sanitized. On the server every `download*` is a no-op with a dev warning.
 
+### ZIP archives
+
+```ts
+import { toCSV } from 'frontstash/csv'
+import { downloadZip, toZip } from 'frontstash/download'
+
+await downloadZip(
+  [
+    { name: 'orders.csv', data: toCSV(orders) },
+    { name: 'images/logo.png', data: logoBlob, lastModified: new Date(2024, 0, 1) },
+    fileFromInput, // a File keeps its name and lastModified
+  ],
+  'export.zip',
+  { signal },
+)
+const blob = await toZip(files, { compress: false }) // also works in Node, Bun and Deno
+```
+
+No dependencies: entries are deflated with the browser's `CompressionStream` when that makes them smaller, and stored otherwise. Names are UTF-8; `/` and `\` make folders, `..` and `.` segments are dropped and each segment is sanitized, so nothing escapes the extraction folder; a repeated path becomes `name (2).ext`. Aborting `signal` rejects with its reason and nothing is downloaded. Archives are limited to 65 535 entries and 4 GiB (no ZIP64): beyond that `toZip` rejects with a `RangeError`.
+
 ## Copy to clipboard
 
 ```ts
@@ -184,14 +204,12 @@ Text goes through `navigator.clipboard.writeText`. Where that API is missing (pl
 
 ## API
 
-| Import                | Functions                                                                                           |
-| --------------------- | --------------------------------------------------------------------------------------------------- |
-| `frontstash/storage`  | `createStore`, `createAsyncStore`, `isStorageAvailable`, `cookieStorage`                            |
-| `frontstash/csv`      | `toCSV`, `toCSVStream`, `escapeCsvCell`                                                             |
-| `frontstash/storage`  | `createStore`, `isStorageAvailable`                                                                 |
-| `frontstash/csv`      | `toCSV`, `toCSVStream`, `escapeCsvCell`, `parseCSV`                                                 |
-| `frontstash/download` | `downloadFile`, `downloadJSON`, `downloadCSV`, `downloadURL`, `sanitizeFilename`, `copyToClipboard` |
-| `frontstash`          | everything above, plus `StashError`                                                                 |
+| Import                | Functions                                                                                                                   |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `frontstash/storage`  | `createStore`, `createAsyncStore`, `isStorageAvailable`, `cookieStorage`                                                    |
+| `frontstash/csv`      | `toCSV`, `toCSVStream`, `escapeCsvCell`, `parseCSV`                                                                         |
+| `frontstash/download` | `downloadFile`, `downloadJSON`, `downloadCSV`, `downloadURL`, `sanitizeFilename`, `toZip`, `downloadZip`, `copyToClipboard` |
+| `frontstash`          | everything above, plus `StashError`                                                                                         |
 
 ### `frontstash/storage`
 
@@ -242,14 +260,15 @@ store.backend // 'local' | 'session' | 'memory' | 'custom': the storage actually
 
 Every `Store` method returns a Promise of the same result; `subscribe` stays synchronous and
 `backend` is a `Promise<'indexeddb' | 'memory'>`. Options are those of `createStore` without custom
-backends and serializers, plus:
+backends (`serialize`/`deserialize` only apply with `compress`, see below), plus:
 
-| Option     | Default        | Meaning                                                                      |
-| ---------- | -------------- | ---------------------------------------------------------------------------- |
-| `backend`  | `'indexeddb'`  | `'indexeddb'` or `'memory'` (a private in-memory map)                        |
-| `database` | `'frontstash'` | IndexedDB database name; stores of all namespaces share it                   |
-| `fallback` | `'memory'`     | used when IndexedDB is unavailable; `'none'` makes writes resolve to `false` |
-| `schema`   | none           | as in `createStore`, and asynchronous validators are awaited                 |
+| Option     | Default        | Meaning                                                                        |
+| ---------- | -------------- | ------------------------------------------------------------------------------ |
+| `backend`  | `'indexeddb'`  | `'indexeddb'` or `'memory'` (a private in-memory map)                          |
+| `database` | `'frontstash'` | IndexedDB database name; stores of all namespaces share it                     |
+| `fallback` | `'memory'`     | used when IndexedDB is unavailable; `'none'` makes writes resolve to `false`   |
+| `schema`   | none           | as in `createStore`, and asynchronous validators are awaited                   |
+| `compress` | `false`        | `true` or `{ minSize }`: deflate-raw values of at least `minSize` bytes (1024) |
 
 - **Layout:** one database (version 1) with one object store `kv`; keys are `"namespace:key"` and
   values the envelope `{ v, e?, a?, d }` as a structured clone, so `d` is your value itself.
@@ -266,6 +285,20 @@ backends and serializers, plus:
 - **`subscribe`** fires for changes made by any store of this tab on the same database, and for
   other tabs through `BroadcastChannel('frontstash:<database>')`, listened to only while there are
   subscriptions. Memory stores do not sync.
+- **Compression** (`compress`) pays off for text and JSON of about 1 KB and more (lists, drafts,
+  cached API responses): values are serialized (`serialize`, default typed JSON as in
+  `createStore`), encoded as UTF-8 and, from `minSize` bytes (default 1024), compressed with
+  `deflate-raw` through `CompressionStream`; the record then holds bytes and a flag. Smaller values
+  are stored as uncompressed bytes. Without `CompressionStream` (or its `'deflate-raw'` format)
+  values are stored uncompressed; a compressed record read where `DecompressionStream` is missing
+  is corrupt. Records are decoded by their own flags, so switching `compress` on or off keeps
+  existing data readable. **Blobs are not supported:** a top-level `Blob`, `ArrayBuffer` or typed
+  array rejects `set` with a `TypeError`, and nested ones would be lost by JSON, so keep binary
+  data in a store without `compress` (it is compressed already in most formats anyway).
+
+  ```ts
+  const cache = createAsyncStore<{ feed: Post[] }>({ namespace: 'cache', compress: true })
+  ```
 
 ### `frontstash/csv`
 
@@ -326,8 +359,15 @@ downloadJSON(value: unknown, filename: string, opts?: { space?: number }): void 
 downloadCSV<R extends object>(rows: Iterable<R>, filename: string, opts?: CsvOptions<R>): void
 downloadURL(url: string, filename?: string): void // same-origin, data: and blob: URLs
 sanitizeFilename(name: string, opts?: { replacement?: string; maxLength?: number }): string
+
+interface ZipEntry { name: string; data: string | Blob | ArrayBuffer | ArrayBufferView; lastModified?: Date | number }
+interface ZipOptions { compress?: boolean; signal?: AbortSignal } // compress defaults to true
+toZip(files: Iterable<ZipEntry | File>, opts?: ZipOptions): Promise<Blob> // application/zip
+downloadZip(files: Iterable<ZipEntry | File>, filename: string, opts?: ZipOptions): Promise<void>
 copyToClipboard(data: string | Blob): Promise<boolean> // see "Copy to clipboard"
 ```
+
+Entry times are `lastModified`, else `File.lastModified`, else now, stored as local MS-DOS time clamped to 1980–2107.
 
 `sanitizeFilename` replaces characters Windows forbids (`<>:"/\|?*` and control characters, with `_` by default), escapes reserved device names (`CON`, `NUL`, `COM1`…), drops trailing dots and spaces, normalizes unicode to NFC and limits the length to 255 while keeping the extension. It returns `'download'` if nothing usable is left.
 
@@ -405,17 +445,16 @@ prefs().set('theme', 'dark', { ttl: '30d' })
 
 ## Size
 
-| Import                                        | min+gzip  |
-| --------------------------------------------- | --------- |
-| `frontstash/storage` (`createStore`)          | < 2.2 kB  |
-| `frontstash/storage` (`createAsyncStore`)     | < 2.8 kB  |
-| `frontstash/storage` (`cookieStorage`)        | < 0.5 kB  |
-| `frontstash/csv`                              | < 1.2 kB  |
-| `frontstash/storage`                          | < 2.2 kB  |
-| `frontstash/csv` (writer)                     | < 1.2 kB  |
-| `frontstash/csv` (`parseCSV`)                 | < 1.0 kB  |
-| `frontstash/download` (without `downloadCSV`) | < 0.6 kB  |
-| `frontstash/download` (`copyToClipboard`)     | < 0.47 kB |
+| Import                                         | min+gzip  |
+| ---------------------------------------------- | --------- |
+| `frontstash/storage` (`createStore`)           | < 2.2 kB  |
+| `frontstash/storage` (`createAsyncStore`)      | < 3.1 kB  |
+| `frontstash/storage` (`cookieStorage`)         | < 0.5 kB  |
+| `frontstash/csv` (writer)                      | < 1.2 kB  |
+| `frontstash/csv` (`parseCSV`)                  | < 1.0 kB  |
+| `frontstash/download` (without `downloadCSV`)  | < 0.6 kB  |
+| `frontstash/download` (`downloadZip`, `toZip`) | < 1.55 kB |
+| `frontstash/download` (`copyToClipboard`)      | < 0.47 kB |
 
 ## License
 

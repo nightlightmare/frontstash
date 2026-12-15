@@ -46,6 +46,9 @@ and `copyToClipboard` with an `execCommand` fallback. `showSaveFilePicker` exist
   ~17 B; none can go without dropping specified behaviour. The full `frontstash/download` limit
   moves from 1.7 kB to 1.95 kB (measured 1.91 kB) and the root from 6.75 kB to 7 kB (measured
   6.94 kB).
+  Merged after `downloadZip` (ADR 25) and async-store compression (ADR 18): with all three, the
+  full `frontstash/download` measures 2.84 kB (limit 2.6 → 2.95 kB) and the root 8.07 kB
+  (limit 7.9 → 8.25 kB).
 
 ## Alternatives considered
 

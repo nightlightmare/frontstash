@@ -1,6 +1,6 @@
 {
   "name": "frontstash",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Typed localStorage with TTL, migrations & safe fallbacks + Excel-friendly CSV export + file downloads. Zero deps, SSR-safe.",
   "keywords": [
     "blob",
@@ -18,7 +18,8 @@
     "ssr",
     "storage",
     "ttl",
-    "typed"
+    "typed",
+    "zip"
   ],
   "homepage": "https://github.com/nightlightmare/frontstash#readme",
   "bugs": "https://github.com/nightlightmare/frontstash/issues",
@@ -140,13 +141,13 @@
       "name": "frontstash/storage { createAsyncStore }",
       "path": "dist/storage.js",
       "import": "{ createAsyncStore }",
-      "limit": "2.8 kB",
+      "limit": "3.1 kB",
       "gzip": true
     },
     {
       "name": "frontstash/storage",
       "path": "dist/storage.js",
-      "limit": "4.35 kB",
+      "limit": "4.65 kB",
       "gzip": true
     },
     {
@@ -177,6 +178,13 @@
       "gzip": true
     },
     {
+      "name": "frontstash/download { downloadZip, toZip }",
+      "path": "dist/download.js",
+      "import": "{ downloadZip, toZip }",
+      "limit": "1.55 kB",
+      "gzip": true
+    },
+    {
       "name": "frontstash/download { copyToClipboard }",
       "path": "dist/download.js",
       "import": "{ copyToClipboard }",
@@ -186,13 +194,13 @@
     {
       "name": "frontstash/download",
       "path": "dist/download.js",
-      "limit": "1.95 kB",
+      "limit": "2.95 kB",
       "gzip": true
     },
     {
       "name": "frontstash",
       "path": "dist/index.js",
-      "limit": "7 kB",
+      "limit": "8.25 kB",
       "gzip": true
     }
   ],
