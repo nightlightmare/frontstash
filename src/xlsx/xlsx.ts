@@ -1,4 +1,4 @@
-import { wallTime, type WallTime } from '../csv/dates'
+import { dateCell, type DateCell } from '../csv/dates'
 import type { Column } from '../csv/types'
 import { downloadFile } from '../download/download'
 import { devWarn } from '../shared/env'
@@ -63,7 +63,7 @@ export async function toXLSX<R extends object>(
   const { signal } = opts
   signal?.throwIfAborted()
   let columns = opts.columns
-  let wall: ((value: unknown) => WallTime | undefined) | undefined
+  let dates: DateCell | undefined
   let r = 0
   const out: string[] = []
 
@@ -73,15 +73,15 @@ export async function toXLSX<R extends object>(
     let s = 0
     if (type == 'number' && typeof v == 'string' && v.trim() && isFinite(+v)) v = +v
     else if (type ? type != 'number' : v instanceof Date) {
-      const p = (wall ??= wallTime(opts.timeZone))(v)
-      if (!p) return ''
       const date = type == 'date'
-      v = `${p.year}-${p.month}-${p.day}` + (date ? '' : `T${p.hour}:${p.minute}:${p.second}Z`)
+      // `YYYY-MM-DD[ HH:mm:ss]` wall time in `timeZone`, as typed CSV columns write it.
+      const t = (dates ??= dateCell(true, 'en', opts.timeZone))(v, !date)
+      if (!t) return ''
+      v = t
       // Excel shows 1900-01-01 to 9999-12-31; other dates stay readable as text.
-      if (+p.year! < 1900 || +p.year! > 9999) v = (v as string).replace(/T(.*)Z/, ' $1')
-      else {
+      if (/^(19|[2-9]\d)\d\d-/.test(t)) {
         // Days since 1899-12-30, plus the 29 February 1900 that Excel counts but never was.
-        const n = Date.parse(v as string) / 864e5 + 25569
+        const n = Date.parse(date ? t : t.replace(' ', 'T') + 'Z') / 864e5 + 25569
         ;[v, s] = [n < 61 ? n - 1 : n, date ? 1 : 2]
       }
     }
