@@ -200,7 +200,7 @@
     {
       "name": "frontstash",
       "path": "dist/index.js",
-      "limit": "8.25 kB",
+      "limit": "8.5 kB",
       "gzip": true
     }
   ],

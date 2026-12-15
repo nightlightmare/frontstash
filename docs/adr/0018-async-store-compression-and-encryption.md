@@ -96,5 +96,5 @@ Date: 2026-12-15
   directly, one `crypto.subtle` check) saved ~35 B; dropping the remaining bytes would mean
   dropping the fail-closed check, the soft key failures or the per-key binding, all specified.
   The limits move to **3.35 kB** for `{ createAsyncStore }`, **4.9 kB** for `frontstash/storage`
-  (4.87 kB measured) and **8.1 kB** for the root (8.07 kB measured; it includes the compression
-  change, which predates the ZIP writer's root increase).
+  (4.87 kB measured) and **8.5 kB** for the root (8.35 kB measured on top of compression, the ZIP writer
+  and `copyToClipboard`).
