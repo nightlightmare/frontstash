@@ -158,21 +158,24 @@ describe('codec properties', () => {
       'encrypt',
       'decrypt',
     ])
-    const [encode, decode] = make({ encrypt: { key }, compress: { minSize: 64 } })
+    const [encodeBoth, decodeBoth] = make({ encrypt: { key }, compress: { minSize: 64 } })
     const [encodeOnly, decodeOnly] = make({ encrypt: { key } })
     await fc.assert(
       fc.asyncProperty(value, async (v) => {
         const plain = new TextEncoder().encode(serialize(v))
-        for (const [enc, dec] of [
+        const pairs = [
           [encodeOnly!, decodeOnly],
-          [encode!, decode],
-        ] as const) {
-          const [d, c] = await enc(v, K)
-          expect(c & 2).toBe(2)
-          // Below 8 bytes a chance match in random-looking bytes is not negligible.
-          if (plain.length >= 8) expect(contains(d, plain)).toBe(false)
-          expect(await dec(d, c, K)).toStrictEqual(v)
-        }
+          [encodeBoth!, decodeBoth],
+        ] as const
+        await Promise.all(
+          pairs.map(async ([enc, dec]) => {
+            const [d, c] = await enc(v, K)
+            expect(c & 2).toBe(2)
+            // Below 8 bytes a chance match in random-looking bytes is not negligible.
+            expect(plain.length < 8 || !contains(d, plain)).toBe(true)
+            expect(await dec(d, c, K)).toStrictEqual(v)
+          }),
+        )
       }),
       { numRuns: 200 },
     )

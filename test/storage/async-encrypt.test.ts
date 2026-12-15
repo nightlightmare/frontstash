@@ -138,7 +138,7 @@ describe('createAsyncStore: encrypt', () => {
   })
 
   it('calls a synchronous key provider once and caches the key', async () => {
-    const provider = vi.fn(() => key)
+    const provider = vi.fn<() => CryptoKey>(() => key)
     const store = createAsyncStore<Record<string, unknown>>({
       namespace: 'app',
       encrypt: { key: provider },
@@ -151,7 +151,7 @@ describe('createAsyncStore: encrypt', () => {
   })
 
   it('awaits an asynchronous key provider', async () => {
-    const provider = vi.fn(async () => key)
+    const provider = vi.fn<() => Promise<CryptoKey>>(async () => key)
     const store = createAsyncStore<Record<string, unknown>>({
       namespace: 'app',
       encrypt: { key: provider },
@@ -202,7 +202,7 @@ describe('createAsyncStore: encrypt', () => {
   })
 
   it('fails closed without crypto.subtle: no plaintext is ever written', async () => {
-    const provider = vi.fn(() => key)
+    const provider = vi.fn<() => CryptoKey>(() => key)
     const writer = createAsyncStore<Record<string, unknown>>({
       namespace: 'app',
       encrypt: { key },
@@ -243,7 +243,7 @@ describe('createAsyncStore: encrypt', () => {
     const store = createAsyncStore<Record<string, unknown>>({ namespace: 'app', encrypt: { key } })
     expect(await store.get('p')).toEqual({ a: 1 })
     expect(await store.get('json')).toBe(7n)
-    expect((await store.keys()).sort()).toEqual(['json', 'p'])
+    expect((await store.keys()).toSorted()).toEqual(['json', 'p'])
     await store.update('p', (v) => v)
     expect((await rec('app:p')).c).toBe(2)
     expect(await store.get('p')).toEqual({ a: 1 })
