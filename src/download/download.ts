@@ -7,8 +7,9 @@ import { sanitizeFilename } from './filename'
  * Clicks a temporary `<a download>` for `source` (a URL, or a Blob built lazily). The anchor is
  * attached to the DOM because Firefox ignores clicks on detached links. Object URLs are revoked
  * ~1 s after the click: revoking sooner cancels the download in Safari. No-op on the server.
+ * Internal: shared with `saveStream`.
  */
-function save(source: string | (() => Blob), filename?: string): void {
+export function save(source: string | (() => Blob), filename?: string): void {
   // Read lazily (SSR-safe): `document` is only touched when a download is requested.
   if (typeof document === 'undefined') return devWarn('download skipped: no DOM')
   const url = typeof source === 'string' ? source : URL.createObjectURL(source())

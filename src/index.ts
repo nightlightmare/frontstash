@@ -16,6 +16,7 @@ export {
   downloadURL,
   downloadZip,
   sanitizeFilename,
+  saveStream,
   toZip,
   type ZipEntry,
   type ZipOptions,
