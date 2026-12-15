@@ -165,16 +165,34 @@ downloadFile(blob, 'report.pdf')
 
 Object URLs are revoked at the right moment (not too early for Safari, never leaked), the temporary link is attached to the DOM so Firefox downloads too, and file names are sanitized. On the server every `download*` is a no-op with a dev warning.
 
+### ZIP archives
+
+```ts
+import { toCSV } from 'frontstash/csv'
+import { downloadZip, toZip } from 'frontstash/download'
+
+await downloadZip(
+  [
+    { name: 'orders.csv', data: toCSV(orders) },
+    { name: 'images/logo.png', data: logoBlob, lastModified: new Date(2024, 0, 1) },
+    fileFromInput, // a File keeps its name and lastModified
+  ],
+  'export.zip',
+  { signal },
+)
+const blob = await toZip(files, { compress: false }) // also works in Node, Bun and Deno
+```
+
+No dependencies: entries are deflated with the browser's `CompressionStream` when that makes them smaller, and stored otherwise. Names are UTF-8; `/` and `\` make folders, `..` and `.` segments are dropped and each segment is sanitized, so nothing escapes the extraction folder; a repeated path becomes `name (2).ext`. Aborting `signal` rejects with its reason and nothing is downloaded. Archives are limited to 65 535 entries and 4 GiB (no ZIP64): beyond that `toZip` rejects with a `RangeError`.
+
 ## API
 
-| Import                | Functions                                                                        |
-| --------------------- | -------------------------------------------------------------------------------- |
-| `frontstash/storage`  | `createStore`, `createAsyncStore`, `isStorageAvailable`, `cookieStorage`         |
-| `frontstash/csv`      | `toCSV`, `toCSVStream`, `escapeCsvCell`                                          |
-| `frontstash/storage`  | `createStore`, `isStorageAvailable`                                              |
-| `frontstash/csv`      | `toCSV`, `toCSVStream`, `escapeCsvCell`, `parseCSV`                              |
-| `frontstash/download` | `downloadFile`, `downloadJSON`, `downloadCSV`, `downloadURL`, `sanitizeFilename` |
-| `frontstash`          | everything above, plus `StashError`                                              |
+| Import                | Functions                                                                                                |
+| --------------------- | -------------------------------------------------------------------------------------------------------- |
+| `frontstash/storage`  | `createStore`, `createAsyncStore`, `isStorageAvailable`, `cookieStorage`                                 |
+| `frontstash/csv`      | `toCSV`, `toCSVStream`, `escapeCsvCell`, `parseCSV`                                                      |
+| `frontstash/download` | `downloadFile`, `downloadJSON`, `downloadCSV`, `downloadURL`, `sanitizeFilename`, `toZip`, `downloadZip` |
+| `frontstash`          | everything above, plus `StashError`                                                                      |
 
 ### `frontstash/storage`
 
@@ -324,7 +342,14 @@ downloadJSON(value: unknown, filename: string, opts?: { space?: number }): void 
 downloadCSV<R extends object>(rows: Iterable<R>, filename: string, opts?: CsvOptions<R>): void
 downloadURL(url: string, filename?: string): void // same-origin, data: and blob: URLs
 sanitizeFilename(name: string, opts?: { replacement?: string; maxLength?: number }): string
+
+interface ZipEntry { name: string; data: string | Blob | ArrayBuffer | ArrayBufferView; lastModified?: Date | number }
+interface ZipOptions { compress?: boolean; signal?: AbortSignal } // compress defaults to true
+toZip(files: Iterable<ZipEntry | File>, opts?: ZipOptions): Promise<Blob> // application/zip
+downloadZip(files: Iterable<ZipEntry | File>, filename: string, opts?: ZipOptions): Promise<void>
 ```
+
+Entry times are `lastModified`, else `File.lastModified`, else now, stored as local MS-DOS time clamped to 1980–2107.
 
 `sanitizeFilename` replaces characters Windows forbids (`<>:"/\|?*` and control characters, with `_` by default), escapes reserved device names (`CON`, `NUL`, `COM1`…), drops trailing dots and spaces, normalizes unicode to NFC and limits the length to 255 while keeping the extension. It returns `'download'` if nothing usable is left.
 
@@ -402,16 +427,15 @@ prefs().set('theme', 'dark', { ttl: '30d' })
 
 ## Size
 
-| Import                                        | min+gzip |
-| --------------------------------------------- | -------- |
-| `frontstash/storage` (`createStore`)          | < 2.2 kB |
-| `frontstash/storage` (`createAsyncStore`)     | < 3.1 kB |
-| `frontstash/storage` (`cookieStorage`)        | < 0.5 kB |
-| `frontstash/csv`                              | < 1.2 kB |
-| `frontstash/storage`                          | < 2.2 kB |
-| `frontstash/csv` (writer)                     | < 1.2 kB |
-| `frontstash/csv` (`parseCSV`)                 | < 1.0 kB |
-| `frontstash/download` (without `downloadCSV`) | < 0.6 kB |
+| Import                                         | min+gzip  |
+| ---------------------------------------------- | --------- |
+| `frontstash/storage` (`createStore`)           | < 2.2 kB  |
+| `frontstash/storage` (`createAsyncStore`)      | < 3.1 kB  |
+| `frontstash/storage` (`cookieStorage`)         | < 0.5 kB  |
+| `frontstash/csv` (writer)                      | < 1.2 kB  |
+| `frontstash/csv` (`parseCSV`)                  | < 1.0 kB  |
+| `frontstash/download` (without `downloadCSV`)  | < 0.6 kB  |
+| `frontstash/download` (`downloadZip`, `toZip`) | < 1.55 kB |
 
 ## License
 

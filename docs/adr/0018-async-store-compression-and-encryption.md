@@ -65,3 +65,5 @@ Date: 2026-12-14
   messages saved ~15 B; nothing else reached the 0.23 kB needed without dropping specified
   behaviour (the binary value check, the self-describing flags, the typed default). The limits
   move to **3.1 kB**, **4.65 kB** and **7 kB**. Encryption (05) will need its own increase.
+  Merged after `downloadZip` (ADR 25), which had moved the root to 7.6 kB: the root is 7.78 kB with
+  both, and its limit is **7.9 kB**.

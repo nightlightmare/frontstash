@@ -135,7 +135,7 @@ Facts looked up for this pass (2026-12-14):
   | `frontstash/csv` `{ toCSV, toCSVStream, escapeCsvCell }` | 1.2 kB (unchanged)         |
   | `frontstash/csv` `{ parseCSV }`                          | 1.0 kB                     |
   | `frontstash/download` primitives                         | 0.6 kB (unchanged)         |
-  | `frontstash/download` `{ downloadZip, toZip }`           | 1.2 kB                     |
+  | `frontstash/download` `{ downloadZip, toZip }`           | 1.55 kB (ADR 25)           |
   | `frontstash/download` `{ saveStream }`                   | 0.7 kB                     |
   | `frontstash/download` `{ copyToClipboard }`              | 0.4 kB                     |
   | `frontstash/xlsx` `{ toXLSX }`                           | 2.2 kB                     |
