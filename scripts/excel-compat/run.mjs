@@ -34,14 +34,14 @@ const soffice = process.env.SOFFICE ?? 'soffice'
 mkdirSync(out, { recursive: true })
 
 /** Runs LibreOffice headless with a throwaway profile in `out`. */
-const convert = (...args) =>
+const convert = (...options) =>
   execFileSync(
     soffice,
     [
       '--headless',
       '--norestore',
       `-env:UserInstallation=${pathToFileURL(join(out, '.lo-profile')).href}`,
-      ...args,
+      ...options,
       '--outdir',
       out,
     ],

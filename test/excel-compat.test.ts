@@ -158,10 +158,11 @@ describe('checkWorkbook', () => {
   })
 })
 
-describe('excel-compat: the toXLSX run', () => {
-  const book = async () =>
-    new Uint8Array(await (await toXLSX(rows, { columns, timeZone, sheetName })).arrayBuffer())
+/** The fixture as the `toXLSX` run writes it. */
+const book = async () =>
+  new Uint8Array(await (await toXLSX(rows, { columns, timeZone, sheetName })).arrayBuffer())
 
+describe('excel-compat: the toXLSX run', () => {
   it('passes checkWorkbook as written: typed cells, dates, formula-looking text as text', async () => {
     const data = await book()
     expect(checkWorkbook(data)).toEqual([])
