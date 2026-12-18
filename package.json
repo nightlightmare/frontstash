@@ -103,7 +103,7 @@
     "lint": "oxlint",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
-    "check:docs": "node scripts/llms.mjs --check",
+    "check:docs": "node scripts/llms.mjs --check && node scripts/check-context7.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "coverage": "vitest run --coverage",
