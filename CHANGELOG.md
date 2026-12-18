@@ -1,5 +1,46 @@
 # frontstash
 
+## 0.3.0
+
+### Minor Changes
+
+- 33c8f0c: Download: `copyToClipboard(data: string | Blob): Promise<boolean>`. Strings use
+  `navigator.clipboard.writeText`, falling back to a synchronous `execCommand('copy')` from a temporary
+  hidden textarea when the API is missing or rejects (focus and selection are restored). Blobs are
+  written as a `ClipboardItem` of their type (`text/plain` when empty). Never rejects; resolves `false`
+  on failure and on the server (with a dev warning). Exported from `frontstash/download` and the root.
+- 7440e37: Add `saveStream(stream, filename, opts?)` to `frontstash/download` (and the root): streams a
+  `ReadableStream` of strings or bytes to disk through the File System Access API picker in
+  Chromium, with an in-memory download fallback elsewhere (`fallback: 'none'` to opt out). Resolves
+  `'saved' | 'downloaded' | 'cancelled' | 'unsupported'`; supports `signal`, and an abort or write
+  error leaves no partial file.
+- 14ce997: Storage: `compress` option for `createAsyncStore` (`true` or `{ minSize }`, default 1024 bytes).
+  Values are serialized (typed JSON by default, or your `serialize`/`deserialize`), encoded as UTF-8
+  and compressed with `deflate-raw` through `CompressionStream` once they reach `minSize`, which
+  shrinks large text and JSON several times over. Every record says how it was stored, so plain,
+  uncompressed and compressed records mix in one namespace and stay readable when the option is
+  turned on or off. Without `CompressionStream` values are stored uncompressed. A top-level `Blob`,
+  `ArrayBuffer` or typed array under `compress` rejects `set` with a `TypeError`.
+- 13e6cfd: Storage: `encrypt: { key }` option for `createAsyncStore`. Values are encrypted with AES-GCM
+  through WebCrypto (after `compress` when both are on), each write with a fresh random IV and bound
+  to its `"namespace:key"`, so a record copied to another key does not decrypt. `key` is a
+  `CryptoKey` or a function returning one, called once on first use; if it rejects, the operation
+  reports `unavailable`, fails softly and the next call tries again. Encryption fails closed: without
+  `crypto.subtle` `set` resolves `false` and plaintext is never written. A wrong key or tampered data
+  reads as `corrupt`. Versions, expiry and LRU times stay in clear, so `purgeExpired()` and eviction
+  work without the key, and records written before encryption was turned on stay readable and are
+  encrypted on their next write. The README explains what this protects against (a copied profile,
+  backup or disk without the key) and what it does not (XSS, extensions, malware, anyone with the
+  key, a key kept in the same profile), with PBKDF2 and non-extractable key recipes.
+- 6e756b0: XLSX: new subpath `frontstash/xlsx` with `toXLSX(rows, opts?)` and `downloadXLSX(rows, filename, opts?)`,
+  dependency-free Excel workbooks (one sheet, data and basic cell types). Strings are inline text
+  (never formulas), numbers, safe bigints and booleans are typed cells, and `Date` values and typed
+  `'date'`/`'datetime'` columns become real dates in `timeZone`, shown in the reader's date format.
+  Takes the CSV `columns` (including `type`), `header`, `sheetName`, `timeZone`, `compress` and
+  `signal`; rows may be an async iterable. Excel's limits (1 048 576 rows, 16 384 columns, 32 767
+  characters in a cell) reject with a `RangeError`. `toXLSX` works in any runtime; `downloadXLSX` is
+  a no-op on the server. Not re-exported from the root entry. About 2.7 kB min+gzip.
+
 ## 0.2.0
 
 ### Minor Changes

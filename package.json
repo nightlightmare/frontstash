@@ -1,6 +1,6 @@
 {
   "name": "frontstash",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Typed localStorage with TTL, migrations & safe fallbacks + Excel-friendly CSV and XLSX export + file downloads. Zero deps, SSR-safe.",
   "keywords": [
     "blob",
