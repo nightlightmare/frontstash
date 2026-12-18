@@ -1,6 +1,6 @@
 # 24. Demo site on GitHub Pages
 
-Date: 2026-12-14 · Status: accepted
+Date: 2026-12-14 · Status: accepted; deploy trigger and analytics amended by [ADR 28](0028-site-release-gate-and-privacy.md)
 
 ## Context
 
