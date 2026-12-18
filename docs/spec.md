@@ -580,7 +580,7 @@ Specified in §4.1–§4.4, §5 and §6 (design log: `docs/design/stage-2.md`, A
 
 ### Stage 4: promotion
 
-- Demo page: "download CSV naively" and "download via frontstash" buttons with instructions to open both files in Excel. A visible difference beats any text. Designed in ADR 24: a `site/` Vite app (as in llmmend) deployed by `pages.yml` to https://nightlightmare.github.io/frontstash/ on push to `main`, built by CI on pull requests; pages CSV (naive vs frontstash, XLSX), Import, Storage, Download; English and Russian.
+- Demo page: "download CSV naively" and "download via frontstash" buttons with instructions to open both files in Excel. A visible difference beats any text. Designed in ADR 24: a `site/` Vite app (as in llmmend) deployed by `pages.yml` to https://nightlightmare.github.io/frontstash/ on push to `main` only when no changesets are pending, so it shows the released code (ADR 28), built by CI on pull requests; no analytics and no third-party requests (ADR 28); pages CSV export (naive vs frontstash), XLSX export, CSV import, Storage, Downloads; English and Russian. Promotion prep (design log `docs/design/promo.md`, ADRs 28–29): `llms.txt`/`llms-full.txt` generated from the README, `context7.json`, a "More from nightlightmare" README section, repo homepage and topics.
 - An article on CSV injection with a (safe) attack example and how the package closes it: such articles spread well among security people and team leads.
 - A Habr article «Почему ваш CSV открывается в одну колонку» ("Why your CSV opens as a single column") for the Russian-speaking audience.
 
