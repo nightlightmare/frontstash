@@ -22,6 +22,7 @@ starting with `frontstash-demo` and the IndexedDB database `frontstash-demo`:
 5. **Large values:** `createAsyncStore` storing a generated Blob and reading it back after
    reload; an "encrypt" toggle using a non-extractable `CryptoKey` generated per visit (explain it
    is gone after reload, so encrypted records then read as `corrupt`).
+
 - "Clear demo data": removes only `frontstash-demo*` keys and deletes the `frontstash-demo`
   database.
 - Privacy note of Q20 on this page.

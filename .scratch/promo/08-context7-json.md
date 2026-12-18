@@ -10,8 +10,29 @@ ADR 29. Design log Q35. Research `promotion.md` §1.11, §5.
     "$schema": "https://context7.com/schema/context7.json",
     "projectTitle": "frontstash",
     "description": "Typed browser storage (localStorage, sessionStorage, IndexedDB, cookies) with TTL, migrations and safe fallbacks; Excel-friendly CSV and XLSX export; CSV import from Excel and 1C; file downloads. Zero dependencies, SSR-safe.",
-    "excludeFolders": ["docs/adr", "docs/design", "docs/agents", ".changeset", ".github", ".scratch", "site", "scripts", "test", "e2e", "e2e-site", "src"],
-    "excludeFiles": ["CHANGELOG.md", "LICENSE", "CLAUDE.md", "spec.md", "excel-checklist.md", "llms.txt", "llms-full.txt"],
+    "excludeFolders": [
+      "docs/adr",
+      "docs/design",
+      "docs/agents",
+      ".changeset",
+      ".github",
+      ".scratch",
+      "site",
+      "scripts",
+      "test",
+      "e2e",
+      "e2e-site",
+      "src"
+    ],
+    "excludeFiles": [
+      "CHANGELOG.md",
+      "LICENSE",
+      "CLAUDE.md",
+      "spec.md",
+      "excel-checklist.md",
+      "llms.txt",
+      "llms-full.txt"
+    ],
     "rules": [
       "Import from subpaths: frontstash/storage, frontstash/csv, frontstash/download. frontstash/xlsx is only available from its own subpath, not from the root.",
       "Store set() and update() return false on quota or unavailable storage instead of throwing; check the result and pass onError to see why.",

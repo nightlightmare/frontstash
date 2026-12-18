@@ -240,8 +240,8 @@ Facts looked up for this pass (2026-12-18):
      the memory fallback (`store.backend === 'memory'`). The page tells visitors to open it in a
      private window (Safari) to see the real thing and shows `isStorageAvailable('local')`.
   4. **Tab sync:** "open this page in another tab" with `subscribe` showing `source: 'other-tab'`.
-  The async store (IndexedDB, Blob value, encryption) gets a fifth panel.
-  A "Clear demo data" button removes everything under the demo namespaces.
+     The async store (IndexedDB, Blob value, encryption) gets a fifth panel.
+     A "Clear demo data" button removes everything under the demo namespaces.
 - **Why:** these are the four claims of the storage pitch; a fake quota avoids filling the shared
   origin (Q31).
 
@@ -439,7 +439,7 @@ Facts looked up for this pass (2026-12-18):
     and 1C; file downloads. Zero dependencies, SSR-safe." (factual, no slogan: Context7 rejects
     promotional text)
   - `excludeFolders`: `docs/adr`, `docs/design`, `docs/agents`, `.changeset`, `.github`,
-    `.scratch`, `site`, `scripts`, `test`, `e2e`, `src`
+    `.scratch`, `site`, `scripts`, `test`, `e2e`, `e2e-site`, `src`
   - `excludeFiles`: `CHANGELOG.md`, `LICENSE`, `CLAUDE.md`, `spec.md`, `excel-checklist.md`,
     `llms.txt`, `llms-full.txt`
   - `rules` (each ≤ 255 chars, no instructions that act against the user): import from subpaths
@@ -449,8 +449,8 @@ Facts looked up for this pass (2026-12-18):
     large values; encryption protects data at rest, not against XSS; `download*` are no-ops on the
     server.
   - `url` and `public_key`: added by the maintainer when claiming.
-  A `--check` in `pnpm check:docs` validates the file's limits (description ≤ 500, title ≤ 100,
-  ≤ 50 rules of ≤ 255 chars, no unknown keys).
+    A `--check` in `pnpm check:docs` validates the file's limits (description ≤ 500, title ≤ 100,
+    ≤ 50 rules of ≤ 255 chars, no unknown keys).
 - **Why:** `docs/spec.md` describes future stages (`@frontstash/react`, Zustand adapters) as plans
   and the ADRs record superseded options; an assistant indexing them would suggest APIs that do
   not exist. `examples/` stay indexed (real Next.js and Nuxt usage). `llms*.txt` duplicate the
@@ -564,5 +564,5 @@ Facts looked up for this pass (2026-12-18):
   - 08 `context7.json` (independent);
   - 09 README: version line, "Try it", "More from nightlightmare", homepage, About and topics
     (independent).
-  SEO plumbing and the Search Console steps live in 01, since every page exists from 01 on.
+    SEO plumbing and the Search Console steps live in 01, since every page exists from 01 on.
 - **Why:** PR-sized pieces; the four independent tracks (01, 07, 08, 09) can start at once.
