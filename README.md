@@ -16,7 +16,7 @@
 npm i frontstash
 ```
 
-> **v0.3 ships `frontstash/storage`, `frontstash/csv` and `frontstash/download`.**
+**Try it:** [live demos](https://nightlightmare.github.io/frontstash/): a naive CSV next to a frontstash CSV in Excel, XLSX export, CSV import from Excel and 1C, and storage that survives private mode.
 
 ## Typed storage with TTL, migrations and tab sync
 
@@ -133,7 +133,7 @@ toCSV(orders, {
 })
 ```
 
-Tested in CI by converting the output to XLSX with LibreOffice in Russian and English locale settings, and by hand in Excel, Numbers and Google Sheets before major releases ([checklist](docs/excel-checklist.md)).
+Tested in CI by converting the output to XLSX with LibreOffice in Russian and English locale settings, and by hand in Excel, Numbers and Google Sheets before major releases ([checklist](https://github.com/nightlightmare/frontstash/blob/main/docs/excel-checklist.md)).
 
 **`frontstash/csv` also works in Node** (and Bun, Deno): generate CSV on the server with the same Excel-friendly defaults.
 
@@ -563,7 +563,7 @@ The Blob has the type `application/vnd.openxmlformats-officedocument.spreadsheet
 
 ## SSR (Next.js, Nuxt)
 
-Every subpath is safe to import and call on the server: stores fall back to memory, `download*` calls do nothing and `copyToClipboard` resolves `false`. Read stored values in the browser after hydration so the server and the first client render agree. [`examples/`](examples) has minimal Next.js (app router) and Nuxt apps showing this; CI builds both and checks their server-rendered HTML.
+Every subpath is safe to import and call on the server: stores fall back to memory, `download*` calls do nothing and `copyToClipboard` resolves `false`. Read stored values in the browser after hydration so the server and the first client render agree. [`examples/`](https://github.com/nightlightmare/frontstash/tree/main/examples) has minimal Next.js (app router) and Nuxt apps showing this; CI builds both and checks their server-rendered HTML.
 
 ```tsx
 'use client'
@@ -647,6 +647,12 @@ prefs().set('theme', 'dark', { ttl: '30d' })
 | `frontstash/download` (`saveStream`)           | < 0.9 kB  |
 | `frontstash/download` (`copyToClipboard`)      | < 0.47 kB |
 | `frontstash/xlsx` (`toXLSX`)                   | < 2.75 kB |
+
+## More from nightlightmare
+
+- [llmmend](https://github.com/nightlightmare/llmmend): repair JSON and parse streams from any LLM provider (TypeScript and Python)
+- [promisepilot](https://github.com/nightlightmare/promisepilot): retry, limiter, debounce, circuit breaker and fetch, AbortSignal-first, zero dependencies
+- [russkit](https://github.com/nightlightmare/russkit): Russian requisites, amounts in words, plurals, phones and name declension (TypeScript and Python)
 
 ## License
 

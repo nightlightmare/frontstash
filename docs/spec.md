@@ -18,7 +18,7 @@ All three modules work with data on the browser side and solve one task: keeping
 `Typed localStorage with TTL, migrations & safe fallbacks + Excel-friendly CSV export + file downloads. Zero deps, SSR-safe.`
 
 **GitHub About:**
-`🗄️ Store it, export it, download it: typed browser storage with TTL & migrations, CSV that opens correctly in Excel, one-line downloads.`
+`🗄️ Store it, export it, download it: typed browser storage with TTL & migrations, CSV and XLSX that open correctly in Excel, one-line downloads.`
 
 **Keywords:** `localstorage`, `sessionstorage`, `storage`, `ttl`, `typed`, `csv`, `excel`, `export`, `download`, `blob`, `bom`, `csv-injection`, `ssr`.
 
