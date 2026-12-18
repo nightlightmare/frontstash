@@ -113,10 +113,15 @@
     "changeset": "changeset",
     "test:e2e": "pnpm build && playwright test",
     "compat:excel": "pnpm build && node scripts/excel-compat/run.mjs",
-    "smoke:ssr": "node examples/smoke-ssr.mjs"
+    "smoke:ssr": "node examples/smoke-ssr.mjs",
+    "site:dev": "vite --config site/vite.config.mjs",
+    "site:build": "vite build --config site/vite.config.mjs",
+    "site:preview": "vite preview --config site/vite.config.mjs",
+    "test:site": "pnpm site:build && playwright test --config playwright.site.config.ts"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.5",
+    "@axe-core/playwright": "^4.14.1",
     "@changesets/cli": "^3.0.3",
     "@playwright/test": "^1.66.0",
     "@size-limit/preset-small-lib": "^14.3.0",
@@ -133,6 +138,7 @@
     "size-limit": "^14.3.0",
     "tsdown": "^0.23.1",
     "typescript": "^7.0.2",
+    "vite": "^8.4.4",
     "vitest": "^5.0.5",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },

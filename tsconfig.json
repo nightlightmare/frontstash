@@ -14,7 +14,18 @@
     "isolatedDeclarations": true,
     "isolatedModules": true,
     "skipLibCheck": true,
-    "noEmit": true
+    "noEmit": true,
+    // The demo site imports the package by name; Vite aliases it to src/ (site/vite.config.mjs).
+    "paths": { "frontstash": ["./src/index.ts"], "frontstash/*": ["./src/*/index.ts"] }
   },
-  "include": ["src", "test", "e2e", "playwright.config.ts"]
+  "include": [
+    "src",
+    "test",
+    "e2e",
+    "site",
+    "e2e-site",
+    "playwright.config.ts",
+    "playwright.site.config.ts"
+  ],
+  "exclude": ["site/dist", "site/.pages"]
 }

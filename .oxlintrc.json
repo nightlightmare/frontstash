@@ -6,5 +6,20 @@
     "suspicious": "warn",
     "perf": "warn"
   },
-  "ignorePatterns": ["dist", "coverage", "test-results", "playwright-report"]
+  "ignorePatterns": [
+    "dist",
+    "coverage",
+    "test-results",
+    "playwright-report",
+    "site/dist",
+    "site/.pages"
+  ],
+  "overrides": [
+    {
+      "files": ["site/src/*.ts"],
+      "rules": {
+        "import/default": "off"
+      }
+    }
+  ]
 }

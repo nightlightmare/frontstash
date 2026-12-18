@@ -116,4 +116,7 @@ Terms used across frontstash code, docs and issues.
 - **Streaming save**: `saveStream`, piping a stream into a file chosen with the File System Access
   picker (Chromium), or the **fallback download**: buffering into a Blob and `downloadFile`
   (ADR 23).
-- **Demo site**: the `site/` Vite app deployed to GitHub Pages (ADR 24).
+- **Demo site**: the GitHub Pages site under `site/` (https://nightlightmare.github.io/frontstash/),
+  a Vite app built from `src/`, in English and Russian (ADR 24).
+- **Release gate**: the demo site deploys only when no changesets are pending, so it shows what
+  npm has (`scripts/pages-gate.mjs`, ADR 28).

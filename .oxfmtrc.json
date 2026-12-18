@@ -5,6 +5,8 @@
   "ignorePatterns": [
     "docs/spec.md",
     "dist",
+    "site/dist",
+    "site/.pages",
     "coverage",
     "pnpm-lock.yaml",
     ".changeset/*.md",
