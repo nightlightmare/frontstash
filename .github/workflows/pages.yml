@@ -1,0 +1,72 @@
+name: Pages
+
+# Deploys the demo site (site/) to https://nightlightmare.github.io/frontstash/. Release gate
+# (ADR 28): on push to main it deploys only when no changesets are pending, so the site shows the
+# code npm has; merging the release PR (which consumes the changesets) deploys it. A manual run
+# with `force` deploys anyway. CI builds and tests the site on every pull request.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Deploy even if changesets are pending
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# One deployment at a time; a queued run waits instead of cancelling the one in progress.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      deploy: ${{ steps.gate.outputs.deploy }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: gate
+        run: node scripts/pages-gate.mjs >> "$GITHUB_OUTPUT"
+      - if: steps.gate.outputs.deploy != 'true' && inputs.force != true
+        run: |
+          echo "Site not deployed: changesets are pending, so main is ahead of the npm release (ADR 28). It deploys when the release PR merges, or run this workflow with force." >> "$GITHUB_STEP_SUMMARY"
+
+  build:
+    needs: gate
+    if: needs.gate.outputs.deploy == 'true' || inputs.force == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # The Search Console token is a repository variable; without it the meta tag is left out.
+      - run: pnpm site:build
+        env:
+          GOOGLE_SITE_VERIFICATION: ${{ vars.GOOGLE_SITE_VERIFICATION }}
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

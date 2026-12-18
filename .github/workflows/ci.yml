@@ -29,6 +29,7 @@ jobs:
         id: badge
         run: echo "json=$(node scripts/coverage-badge.mjs)" >> "$GITHUB_OUTPUT"
       - run: pnpm build
+      - run: pnpm site:build
       - run: pnpm smoke
       - run: pnpm check:publish
       - run: pnpm size
@@ -80,7 +81,7 @@ jobs:
       - if: matrix.runtime == 'deno'
         run: deno run --allow-read scripts/smoke.mjs
 
-  # Real downloads in Chromium, Firefox and WebKit (docs/spec.md §6.3).
+  # Real downloads in Chromium, Firefox and WebKit (docs/spec.md §6.3), then the demo site.
   e2e:
     runs-on: ubuntu-latest
     steps:
@@ -93,6 +94,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium firefox webkit
       - run: pnpm test:e2e
+      # The demo site (Chromium only): no console errors, no third-party requests, axe.
+      - run: pnpm test:site
 
   # Excel compatibility approximation (docs/spec.md §6.4, ADR 14): LibreOffice headless converts
   # the generated CSV to XLSX with Excel-like locale settings; SheetJS reads it back. The toXLSX
