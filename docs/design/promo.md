@@ -450,7 +450,8 @@ Facts looked up for this pass (2026-12-18):
     server.
   - `url` and `public_key`: added by the maintainer when claiming.
     A `--check` in `pnpm check:docs` validates the file's limits (description ≤ 500, title ≤ 100,
-    ≤ 50 rules of ≤ 255 chars, no unknown keys).
+    ≤ 50 rules of ≤ 255 chars, no unknown keys, `excludeFolders` exist; `site` and `e2e-site`
+    are accepted before the site slice creates them, see ADR 29's amendment).
 - **Why:** `docs/spec.md` describes future stages (`@frontstash/react`, Zustand adapters) as plans
   and the ADRs record superseded options; an assistant indexing them would suggest APIs that do
   not exist. `examples/` stay indexed (real Next.js and Nuxt usage). `llms*.txt` duplicate the

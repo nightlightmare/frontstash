@@ -1,0 +1,43 @@
+# frontstash
+
+> Store it, export it, download it. Typed browser storage that never crashes your app, CSV and XLSX that open correctly in Excel in any locale, and one-line file downloads that clean up after themselves. Zero dependencies, SSR-safe, tree-shakable.
+
+Install with `npm i frontstash`. Import from `frontstash/storage`, `frontstash/csv` or `frontstash/download`, or from the root `frontstash` (tree-shakable); `frontstash/xlsx` is only available from its own subpath. Failures are soft: storage that is unavailable, full or corrupt does not throw (`get` returns `undefined`, `set` returns `false`) and is reported through `onError`, and `download*` calls are no-ops on the server.
+
+## Guides
+
+- [Typed storage with TTL, migrations and tab sync](https://github.com/nightlightmare/frontstash#typed-storage-with-ttl-migrations-and-tab-sync): Validate what comes back with any Standard Schema library (Zod, Valibot, ArkType, …); the store's types are inferred from the schemas
+- [Large data: IndexedDB](https://github.com/nightlightmare/frontstash#large-data-indexeddb): `localStorage` holds ~5 MB of strings.
+- [CSV that Excel actually understands](https://github.com/nightlightmare/frontstash#csv-that-excel-actually-understands): Tested in CI by converting the output to XLSX with LibreOffice in Russian and English locale settings, and by hand in Excel, Numbers and Google Sheets before major releases (checklist).
+- [Straight to Excel: XLSX](https://github.com/nightlightmare/frontstash#straight-to-excel-xlsx): A real `.xlsx` workbook without SheetJS: a minimal SpreadsheetML generator for data and basic cell types, about 2.7 kB min+gzip, in its own subpath.
+- [Import CSV from Excel and 1C](https://github.com/nightlightmare/frontstash#import-csv-from-excel-and-1c): Give it the file's bytes and it works out the rest.
+- [Downloads in one line](https://github.com/nightlightmare/frontstash#downloads-in-one-line): Object URLs are revoked at the right moment (not too early for Safari, never leaked), the temporary link is attached to the DOM so Firefox downloads too, and file names are sanitized.
+- [ZIP archives](https://github.com/nightlightmare/frontstash#zip-archives): No dependencies: entries are deflated with the browser's `CompressionStream` when that makes them smaller, and stored otherwise.
+- [Large files](https://github.com/nightlightmare/frontstash#large-files): `saveStream` takes a `ReadableStream` of strings (written as UTF-8) or bytes.
+- [Copy to clipboard](https://github.com/nightlightmare/frontstash#copy-to-clipboard): Text goes through `navigator.clipboard.writeText`.
+- [SSR (Next.js, Nuxt)](https://github.com/nightlightmare/frontstash#ssr-nextjs-nuxt): Every subpath is safe to import and call on the server: stores fall back to memory, `download*` calls do nothing and `copyToClipboard` resolves `false`.
+- [Cookies for SSR](https://github.com/nightlightmare/frontstash#cookies-for-ssr): The server cannot read `localStorage`.
+
+## frontstash/storage
+
+- [`frontstash/storage`](https://github.com/nightlightmare/frontstash#frontstashstorage): createStore, createAsyncStore, isStorageAvailable, cookieStorage
+- [`createAsyncStore` (IndexedDB)](https://github.com/nightlightmare/frontstash#createasyncstore-indexeddb): Every `Store` method returns a Promise of the same result; `subscribe` stays synchronous and `backend` is a `Promise<'indexeddb' | 'memory'>`.
+- [Encryption](https://github.com/nightlightmare/frontstash#encryption): `encrypt: { key }` encrypts every value with AES-GCM through WebCrypto before it is stored.
+
+## frontstash/csv
+
+- [`frontstash/csv`](https://github.com/nightlightmare/frontstash#frontstashcsv): toCSV, toCSVStream, escapeCsvCell, parseCSV
+
+## frontstash/download
+
+- [`frontstash/download`](https://github.com/nightlightmare/frontstash#frontstashdownload): downloadFile, downloadJSON, downloadCSV, downloadURL, sanitizeFilename, toZip, downloadZip, copyToClipboard, saveStream
+
+## frontstash/xlsx
+
+- [`frontstash/xlsx`](https://github.com/nightlightmare/frontstash#frontstashxlsx): toXLSX, downloadXLSX (not re-exported from the root)
+
+## Optional
+
+- [Full README in one file](https://github.com/nightlightmare/frontstash/blob/main/llms-full.txt): the whole reference without badges and cross-links
+- [Changelog](https://github.com/nightlightmare/frontstash/blob/main/CHANGELOG.md): what changed in each release
+- [Live demos](https://nightlightmare.github.io/frontstash/): CSV and XLSX export, CSV import and storage running in the browser

@@ -24,6 +24,24 @@ rejected options, and design logs: material that misleads a coding assistant if 
   `llms*.txt`; it keeps the README, `GLOSSARY.md` and `examples/`. Its `rules` state the library's
   safety defaults (injection guard, BOM, soft failures, subpath imports). The claim fields `url`
   and `public_key` are added by the maintainer.
+- `scripts/check-context7.mjs` runs in `pnpm check:docs` after `llms.mjs --check`: known keys
+  only (the documented fields plus `url` and `public_key`), title ≤ 100, description ≤ 500,
+  ≤ 50 rules of ≤ 255 characters, every `excludeFolders` entry exists.
+
+## Amendment (2026-12-18): planned folders
+
+`site` and `e2e-site` are created by the docs site slice, which lands separately. They are in
+`excludeFolders` from the start so the site is never indexed, and the checker accepts exactly these
+two as planned folders even when they do not exist yet; any other missing folder (a typo) fails.
+Once the site has merged the allowance has no effect.
+
+The rules were checked against the README and reworded where the draft was not exactly true:
+`set`/`update` return `false` for a full quota or for no storage with `fallback: 'none'` (the
+default fallback stores in memory and succeeds); the delimiter rule keeps the `'auto'` default and
+passes a `locale` only when it differs from `navigator.language`; the IndexedDB rule cites the
+README's "~5 MB of strings" instead of an unstated threshold; on the server `saveStream` resolves
+`'unsupported'` and `copyToClipboard` resolves `false` rather than being plain no-ops; detected
+encodings include UTF-16 and windows-1252.
 
 ## Alternatives considered
 

@@ -22,7 +22,7 @@
     "xlsx",
     "zip"
   ],
-  "homepage": "https://github.com/nightlightmare/frontstash#readme",
+  "homepage": "https://nightlightmare.github.io/frontstash/",
   "bugs": "https://github.com/nightlightmare/frontstash/issues",
   "license": "MIT",
   "author": "nightlightmare",
@@ -31,7 +31,9 @@
     "url": "git+https://github.com/nightlightmare/frontstash.git"
   },
   "files": [
-    "dist"
+    "dist",
+    "llms.txt",
+    "llms-full.txt"
   ],
   "type": "module",
   "sideEffects": false,
@@ -101,6 +103,7 @@
     "lint": "oxlint",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
+    "check:docs": "node scripts/llms.mjs --check && node scripts/check-context7.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "coverage": "vitest run --coverage",

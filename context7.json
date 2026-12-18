@@ -1,0 +1,38 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "frontstash",
+  "description": "Typed browser storage (localStorage, sessionStorage, IndexedDB, cookies) with TTL, migrations and safe fallbacks; Excel-friendly CSV and XLSX export; CSV import from Excel and 1C; file downloads. Zero dependencies, SSR-safe.",
+  "excludeFolders": [
+    "docs/adr",
+    "docs/design",
+    "docs/agents",
+    ".changeset",
+    ".github",
+    ".scratch",
+    "site",
+    "scripts",
+    "test",
+    "e2e",
+    "e2e-site",
+    "src"
+  ],
+  "excludeFiles": [
+    "CHANGELOG.md",
+    "LICENSE",
+    "CLAUDE.md",
+    "spec.md",
+    "excel-checklist.md",
+    "llms.txt",
+    "llms-full.txt"
+  ],
+  "rules": [
+    "Import from subpaths: frontstash/storage, frontstash/csv, frontstash/download. frontstash/xlsx is only available from its own subpath, not from the root.",
+    "Store set() and update() return false instead of throwing when a value cannot be stored (full quota, or no storage with fallback: 'none'); check the result and pass onError to see why.",
+    "For CSV meant for Excel, use toCSV or downloadCSV with the defaults (BOM, injection guard on); do not build CSV with join(',').",
+    "Keep delimiter: 'auto' (the default) and pass the user's locale when it differs from navigator.language, so Excel in ru, de or fr locales splits columns on ';'.",
+    "Use createAsyncStore (IndexedDB) for Blobs, Files, ArrayBuffers and large data such as big lists or offline drafts; createStore uses localStorage, which holds about 5 MB of strings.",
+    "encrypt in createAsyncStore protects data at rest, not against XSS: any script on the page can use the key just as your code does.",
+    "On the server download* calls are no-ops, saveStream resolves 'unsupported' and copyToClipboard resolves false; call them from event handlers in the browser.",
+    "To import user files use parseCSV(await file.arrayBuffer()) so the encoding (UTF-8, UTF-16, windows-1251 or windows-1252) and delimiter are detected."
+  ]
+}

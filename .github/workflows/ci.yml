@@ -23,6 +23,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm format:check
+      - run: pnpm check:docs
       - run: pnpm typecheck
       - run: pnpm coverage
       - if: github.event_name == 'push'
