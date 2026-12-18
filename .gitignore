@@ -12,3 +12,5 @@ excel-compat-out/
 .output/
 next-env.d.ts
 *.tsbuildinfo
+site/.pages/
+site/dist/
