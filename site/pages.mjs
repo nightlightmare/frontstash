@@ -8,7 +8,11 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { csvDemo } from './demos/csv.mjs'
+import { escape, inline } from './html.mjs'
 import { LANGS, MORE, PAGES, STRINGS } from './i18n.mjs'
+
+export { escape, inline }
 
 export const ORIGIN = 'https://nightlightmare.github.io'
 export const BASE = '/frontstash/'
@@ -54,31 +58,30 @@ export function verificationTag(token) {
     : ''
 }
 
-export const escape = (text) =>
-  String(text).replace(
-    /[&<>"']/g,
-    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
-  )
-
-/** Escapes text and renders `backtick` spans as inline code. */
-export const inline = (text) =>
-  escape(text).replace(/`([^`]+)`/g, (_, code) => `<code>${code}</code>`)
-
 const alternates = (id) =>
   [
     ...LANGS.map((l) => `    <link rel="alternate" hreflang="${l}" href="${pageUrl(l, id)}" />`),
     `    <link rel="alternate" hreflang="x-default" href="${pageUrl('en', id)}" />`,
   ].join('\n')
 
-/** The body of a demo page: intro, an empty demo container, the code snippet. */
+/**
+ * Each interactive demo: `(lang, ctx) => { demo, after }`, the HTML inside the demo section and
+ * the sections that follow it. Pages without one show the "on its way" note.
+ */
+const DEMOS = { csv: csvDemo }
+
+/** The body of a demo page: intro, the demo, the code snippet. */
 function demoBody(lang, id) {
   const t = STRINGS[lang]
+  const ctx = { repo: REPO, href: (page) => `${BASE}${pagePath(lang, page)}` }
+  const { demo, after = '' } = DEMOS[id]?.(lang, ctx) ?? {
+    demo: `\n        <p class="note">${escape(t.demoSoon)}</p>`,
+  }
   return `
       ${t.intro[id].map((p) => `<p>${inline(p)}</p>`).join('\n      ')}
       <section class="demo" id="demo" aria-labelledby="demo-heading">
-        <h2 id="demo-heading">${escape(t.demo[id])}</h2>
-        <p class="note">${escape(t.demoSoon)}</p>
-      </section>
+        <h2 id="demo-heading">${escape(t.demo[id])}</h2>${demo}
+      </section>${after}
       <section aria-labelledby="code-heading">
         <h2 id="code-heading">${escape(t.useInCode)}</h2>
         <pre class="snippet"><code id="snippet" lang="en"></code></pre>
