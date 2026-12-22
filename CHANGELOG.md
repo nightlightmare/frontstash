@@ -1,5 +1,11 @@
 # frontstash
 
+## 0.3.1
+
+### Patch Changes
+
+- d8e7346: Package metadata: the npm page now links to the docs site with the CSV, XLSX, import, storage and download demos; the package ships `llms.txt` and `llms-full.txt`; README updates. No code changes.
+
 ## 0.3.0
 
 ### Minor Changes
