@@ -1,0 +1,70 @@
+/* The interactive demos' panels (site/src/panel.ts). Colours come from style.css. */
+.panel {
+  border-top: 1px solid var(--border);
+  padding: 0.25rem 0 1rem;
+}
+
+.panel h3 {
+  font-size: 1.15rem;
+  margin: 0.75rem 0 0.5rem;
+}
+
+.panel h4 {
+  font-size: 1rem;
+  margin: 1rem 0 0.25rem;
+}
+
+.panel label {
+  display: block;
+  font-weight: 600;
+  margin-top: 0.5rem;
+}
+
+.panel input[type='text'],
+.panel textarea {
+  font: inherit;
+  color: var(--fg);
+  background: var(--bg);
+  border: 1px solid var(--muted);
+  border-radius: 6px;
+  padding: 0.3rem 0.5rem;
+  width: 100%;
+  max-width: 32rem;
+}
+
+.panel .check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: normal;
+}
+
+.panel button {
+  margin: 0.5rem 0.5rem 0 0;
+}
+
+.panel button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.panel pre {
+  margin: 0.5rem 0;
+  padding: 0.5rem 0.75rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.panel .actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.panel .log {
+  min-height: 1.6em;
+}
+
+.panel ol.log {
+  padding-left: 1.5rem;
+}
