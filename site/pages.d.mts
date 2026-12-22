@@ -12,9 +12,12 @@ export declare const pageList: () => PageEntry[]
 export declare function verificationTag(token: unknown): string
 export declare const escape: (text: unknown) => string
 export declare const inline: (text: string) => string
+export declare const TO_XLSX_ENTRY: string
+export declare const readPackage: () => unknown
+export declare function sizeLimit(pkg: unknown, name: string): string
 export declare function page(
   entry: PageEntry,
-  options?: { verification?: string; dev?: boolean },
+  options?: { verification?: string; dev?: boolean; pkg?: unknown },
 ): string
 export declare function writePages(
   dir: string,

@@ -86,9 +86,10 @@ describe('site pages', () => {
       expect(html).toContain(`content="${CSP}"`)
       expect(html.match(/<h1>/g)).toHaveLength(1)
       expect(html).toMatch(/hreflang="x-default"/)
-      expect(html).not.toMatch(
-        /(src|href)="(https?:)?\/\/(?!nightlightmare\.github\.io|github\.com|www\.npmjs\.com)/,
-      )
+      // Resources (scripts, styles, images, link elements) stay on the site; plain `<a>` links
+      // to other sites are navigation, not requests.
+      expect(html).not.toMatch(/src="(https?:)?\/\//)
+      expect(html).not.toMatch(/<link [^>]*href="(https?:)?\/\/(?!nightlightmare\.github\.io)/)
     }
     expect(page({ lang: 'en', id: 'csv', path: '' }, { dev: true })).not.toContain(
       'Content-Security-Policy',
