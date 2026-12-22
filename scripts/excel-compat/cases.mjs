@@ -12,8 +12,9 @@ export const CASES = [
 export const timeZone = 'UTC'
 
 /**
- * Cyrillic, numbers with decimals, negatives, a formula, a phone, quotes and line breaks, and
- * typed date / datetime cells from a `Date`, a date string and epoch milliseconds.
+ * Cyrillic and umlauts, numbers with decimals, negatives, formulas (one with quotes and a comma),
+ * a phone, quotes and line breaks, and typed date / datetime cells from a `Date`, a date string and
+ * epoch milliseconds.
  */
 export const rows = [
   {
@@ -33,6 +34,17 @@ export const rows = [
     note: 'строка 1\nстрока 2',
     date: '2024-12-31T10:00:00Z',
     datetime: Date.UTC(1999, 11, 31, 0, 0, 59),
+  },
+  {
+    // The demo site's CSV page shows this cell (docs/design/promo.md Q9): a harmless link that
+    // Excel would run as a formula, with quotes and a comma inside.
+    id: 3,
+    name: 'Jürgen Müller',
+    total: 1234.5,
+    formula: '=HYPERLINK("https://example.com","Click me")',
+    note: 'Grüße',
+    date: new Date(Date.UTC(2025, 1, 28)),
+    datetime: new Date(Date.UTC(2025, 1, 28, 12, 0, 0)),
   },
 ]
 
@@ -79,11 +91,12 @@ export const xlsxImportOptions = 'CSV:44,34,76,1,,1033,false,true,false,false,fa
 
 /**
  * Problems in the CSV LibreOffice wrote from the `toXLSX` workbook: every formula-looking text
- * must be there verbatim (an evaluated formula would leave its result instead).
+ * must be there verbatim, or quoted with its `"` doubled (an evaluated formula would leave its
+ * result instead).
  */
 export const checkXlsxCsv = (csv) =>
   rows
-    .filter((r) => !csv.includes(r.formula))
+    .filter((r) => !csv.includes(r.formula) && !csv.includes(r.formula.replaceAll('"', '""')))
     .map((r) => `${JSON.stringify(r.formula)} did not stay text`)
 
 const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'

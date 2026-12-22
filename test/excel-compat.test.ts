@@ -29,6 +29,7 @@ const serial = (y: number, m: number, d: number, h = 0, mi = 0, s = 0): number =
 const dates = [
   [serial(2024, 1, 2), serial(2024, 1, 2, 23, 30, 5)],
   [serial(2024, 12, 31), serial(1999, 12, 31, 0, 0, 59)],
+  [serial(2025, 2, 28), serial(2025, 2, 28, 12)],
 ]
 const dateCell = (v: number) => ({ t: 'n', v, z: 'YYYY-MM-DD HH:MM:SS' })
 
@@ -38,7 +39,7 @@ const goodSheet = (): unknown[][] => [
   ...rows.map((r, i) => [r.id, r.name, r.total, r.formula, r.note, ...dates[i]!]),
 ]
 
-/** Patches the date cells (F2:G3) to date-formatted numbers, like LibreOffice writes them. */
+/** Patches the date cells (F2:G4) to date-formatted numbers, like LibreOffice writes them. */
 const withDates = (ws: XLSX.WorkSheet): void => {
   dates.forEach((line, r) =>
     line.forEach((v, c) => {
@@ -67,13 +68,15 @@ describe('excel-compat cases', () => {
     expect(csv.startsWith('﻿ID;')).toBe(true)
     expect(csv).toContain(';1,5;')
     expect(csv).toContain(";'=SUM(A1:A2);")
+    expect(csv).toContain(`;"'=HYPERLINK(""https://example.com"",""Click me"")";`)
     expect(toCSV(rows, { columns, locale: en.locale })).toContain(',1.5,')
   })
 
   it('writes the typed date columns as ISO dates in the fixed time zone', () => {
     const csv = toCSV(rows, { columns, locale: ru.locale, timeZone })
     expect(csv).toContain(';2024-01-02;2024-01-02 23:30:05\r\n')
-    expect(csv.endsWith(';2024-12-31;1999-12-31 00:00:59')).toBe(true)
+    expect(csv).toContain(';2024-12-31;1999-12-31 00:00:59\r\n')
+    expect(csv.endsWith(';2025-02-28;2025-02-28 12:00:00')).toBe(true)
   })
 
   it('builds LibreOffice CSV filter options that mimic Excel in that locale', () => {
@@ -182,8 +185,15 @@ describe('excel-compat: the toXLSX run', () => {
   })
 
   it('reports formula-looking text that was evaluated', () => {
-    expect(checkXlsxCsv('ID,Формула\n1,3\n2,+7 999 123-45-67')).toEqual([
+    expect(checkXlsxCsv('ID,Формула\n1,3\n2,+7 999 123-45-67\n3,Click me')).toEqual([
       '"=SUM(A1:A2)" did not stay text',
+      '"=HYPERLINK(\\"https://example.com\\",\\"Click me\\")" did not stay text',
     ])
+  })
+
+  it('accepts the HYPERLINK text quoted with doubled quotes', () => {
+    const csv =
+      'ID,Формула\n1,=SUM(A1:A2)\n2,+7 999 123-45-67\n3,"=HYPERLINK(""https://example.com"",""Click me"")"'
+    expect(checkXlsxCsv(csv)).toEqual([])
   })
 })
