@@ -1,6 +1,7 @@
 // The demo sections' strings and markup (site/demos/*.mjs).
 import { describe, expect, it } from 'vitest'
 import { STRINGS as CSV } from '../../site/demos/csv.mjs'
+import { STRINGS as XLSX } from '../../site/demos/xlsx.mjs'
 import { jsonBlock, rich } from '../../site/html.mjs'
 import { LANGS, STRINGS } from '../../site/i18n.mjs'
 import { page } from '../../site/pages.mjs'
@@ -19,7 +20,7 @@ function leaves(value: unknown, path = ''): Map<string, unknown> {
 }
 
 describe('site demo strings', () => {
-  for (const [name, strings] of Object.entries({ csv: CSV })) {
+  for (const [name, strings] of Object.entries({ csv: CSV, xlsx: XLSX })) {
     it(`${name}: same keys in every language, no empty strings`, () => {
       expect(new Set(Object.keys(strings))).toEqual(new Set(LANGS))
       const [first, ...rest] = LANGS.map((lang) => leaves(strings[lang]))
