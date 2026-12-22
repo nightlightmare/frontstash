@@ -1,6 +1,7 @@
 // The demo sections' strings and markup (site/demos/*.mjs).
 import { describe, expect, it } from 'vitest'
 import { STRINGS as CSV } from '../../site/demos/csv.mjs'
+import { STRINGS as IMPORT } from '../../site/demos/import.mjs'
 import { STRINGS as XLSX } from '../../site/demos/xlsx.mjs'
 import { jsonBlock, rich } from '../../site/html.mjs'
 import { LANGS, STRINGS } from '../../site/i18n.mjs'
@@ -20,7 +21,7 @@ function leaves(value: unknown, path = ''): Map<string, unknown> {
 }
 
 describe('site demo strings', () => {
-  for (const [name, strings] of Object.entries({ csv: CSV, xlsx: XLSX })) {
+  for (const [name, strings] of Object.entries({ csv: CSV, xlsx: XLSX, import: IMPORT })) {
     it(`${name}: same keys in every language, no empty strings`, () => {
       expect(new Set(Object.keys(strings))).toEqual(new Set(LANGS))
       const [first, ...rest] = LANGS.map((lang) => leaves(strings[lang]))
@@ -70,6 +71,26 @@ describe('site: the CSV page', () => {
       expect(html).toContain('href="https://owasp.org/www-community/attacks/CSV_Injection"')
       expect(html).toContain(`href="${importPage}"`)
       expect(html).toContain('<script type="application/json" id="csv-strings">')
+      expect(html).not.toContain(String(STRINGS[lang]!.demoSoon))
+    },
+  )
+})
+
+describe('site: the Import page', () => {
+  it.each(['en', 'ru'])(
+    '%s: a labelled file input in a drop zone, samples, a live result',
+    (lang) => {
+      const html = page({ lang, id: 'import', path: lang === 'en' ? 'import/' : 'ru/import/' })
+      expect(html).toContain('<label for="csv-file">')
+      expect(html).toContain('<input type="file" id="csv-file" accept=".csv,.txt,text/csv"')
+      expect(html).toMatch(/<div class="dropzone" id="dropzone">\s*<p><label for="csv-file">/)
+      for (const id of ['sample-1c', 'try-1c', 'sample-excel', 'try-excel'])
+        expect(html).toContain(`id="${id}"`)
+      expect(html).toMatch(/<div id="result" aria-live="polite"/)
+      expect(html).toContain(
+        'https://github.com/nightlightmare/frontstash#import-csv-from-excel-and-1c',
+      )
+      expect(html).toContain('<script type="application/json" id="import-strings">')
       expect(html).not.toContain(String(STRINGS[lang]!.demoSoon))
     },
   )

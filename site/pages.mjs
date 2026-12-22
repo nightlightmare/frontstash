@@ -9,6 +9,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { csvDemo } from './demos/csv.mjs'
+import { importDemo } from './demos/import.mjs'
 import { xlsxDemo } from './demos/xlsx.mjs'
 import { escape, inline } from './html.mjs'
 import { LANGS, MORE, PAGES, STRINGS } from './i18n.mjs'
@@ -87,7 +88,7 @@ export function sizeLimit(pkg, name) {
  * Each interactive demo: `(lang, ctx) => { demo, after }`, the HTML inside the demo section and
  * the sections that follow it. Pages without one show the "on its way" note.
  */
-const DEMOS = { csv: csvDemo, xlsx: xlsxDemo }
+const DEMOS = { csv: csvDemo, xlsx: xlsxDemo, import: importDemo }
 
 /** The body of a demo page: intro, the demo, the code snippet. */
 function demoBody(lang, id, pkg) {

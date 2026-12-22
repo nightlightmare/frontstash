@@ -262,3 +262,22 @@ tbody th {
 .preview ul {
   margin-top: 0;
 }
+
+/* The Import page's drop zone and messages. */
+.dropzone {
+  border: 2px dashed var(--border);
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+}
+
+.dropzone.over {
+  border-style: solid;
+}
+
+.dropzone p {
+  margin: 0.25rem 0;
+}
+
+.error {
+  font-weight: 600;
+}
